@@ -22,8 +22,8 @@ export default function ConditionsPage() {
   return (
     <LegalPage title="Conditions d'utilisation et de vente">
       <p>
-        Ces conditions s&apos;appliquent à toute personne qui crée un compte sur MaMaFacture, service
-        de facturation édité par Barke Technologie (voir les{" "}
+        Ces conditions s&apos;appliquent à toute personne qui crée un compte sur MaMaFacture,
+        service de facturation édité par Barke Technologie (voir les{" "}
         <Link href="/mentions-legales">mentions légales</Link>). Créer un compte vaut acceptation.
       </p>
 
@@ -45,14 +45,17 @@ export default function ConditionsPage() {
           s&apos;arrête. Vos données restent consultables, et un avoir peut toujours corriger une
           facture déjà émise.
         </li>
-        <li>L&apos;essai ne demande aucun moyen de paiement et ne se transforme jamais seul en abonnement payant.</li>
+        <li>
+          L&apos;essai ne demande aucun moyen de paiement et ne se transforme jamais seul en
+          abonnement payant.
+        </li>
       </ul>
 
       <h2>3. L&apos;abonnement Premium</h2>
       <ul>
         <li>
-          Prix : <strong>{mensuel} par mois</strong>, ou <strong>{annuel} par an</strong> (douze mois
-          pour le prix de dix). Les prix sont en francs CFA.
+          Prix : <strong>{mensuel} par mois</strong>, ou <strong>{annuel} par an</strong> (douze
+          mois pour le prix de dix).
         </li>
         <li>
           Paiement par Mobile Money. L&apos;abonnement est activé dès réception du paiement, pour la
@@ -100,8 +103,8 @@ export default function ConditionsPage() {
       <p>
         Nous faisons le nécessaire pour que le service reste accessible et que vos données soient
         sauvegardées chaque nuit. Une interruption reste possible (maintenance, panne d&apos;un
-        prestataire, coupure de réseau) ; nous ne pouvons pas être tenus responsables d&apos;une perte
-        d&apos;activité qui en découlerait. Exportez régulièrement vos factures.
+        prestataire, coupure de réseau) ; nous ne pouvons pas être tenus responsables d&apos;une
+        perte d&apos;activité qui en découlerait. Exportez régulièrement vos factures.
       </p>
 
       <h2>7. Vos données</h2>

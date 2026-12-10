@@ -18,9 +18,9 @@ export default function ConfidentialitePage() {
   return (
     <LegalPage title="Politique de confidentialité">
       <p>
-        MaMaFacture sert à tenir la facturation de votre commerce. Ces données sont sensibles : elles
-        disent ce que vous vendez, à qui, et combien. Cette page explique ce que nous en faisons — et
-        surtout ce que nous n&apos;en faisons pas.
+        MaMaFacture sert à tenir la facturation de votre commerce. Ces données sont sensibles :
+        elles disent ce que vous vendez, à qui, et combien. Cette page explique ce que nous en
+        faisons — et surtout ce que nous n&apos;en faisons pas.
       </p>
 
       <h2>Qui est responsable</h2>
@@ -61,9 +61,9 @@ export default function ConfidentialitePage() {
       <h2>Qui y a accès</h2>
       <ul>
         <li>
-          <strong>Vous et les membres de votre boutique</strong>, selon le rôle que vous leur donnez.
-          Chaque boutique est cloisonnée dans la base de données : une boutique ne peut pas lire les
-          données d&apos;une autre.
+          <strong>Vous et les membres de votre boutique</strong>, selon le rôle que vous leur
+          donnez. Chaque boutique est cloisonnée dans la base de données : une boutique ne peut pas
+          lire les données d&apos;une autre.
         </li>
         <li>
           <strong>Le client à qui vous envoyez un lien de facture</strong> : ce lien, long et
@@ -73,8 +73,8 @@ export default function ConfidentialitePage() {
         <li>
           <strong>Nos prestataires techniques</strong>, pour faire tourner le service : Supabase
           (base de données, en Union européenne), Hostinger (serveur de l&apos;application) et
-          Resend (envoi des emails). Voir les{" "}
-          <Link href="/mentions-legales">mentions légales</Link>.
+          Resend (envoi des emails). Voir les <Link href="/mentions-legales">mentions légales</Link>
+          .
         </li>
       </ul>
 
@@ -108,9 +108,9 @@ export default function ConfidentialitePage() {
 
       <h2>Vos droits</h2>
       <p>
-        Vous pouvez à tout moment consulter vos données dans l&apos;application, les exporter (export
-        Excel des factures et des encaissements, PDF de chaque document), les corriger, ou demander
-        la suppression complète de votre compte en écrivant à{" "}
+        Vous pouvez à tout moment consulter vos données dans l&apos;application, les exporter
+        (export Excel des factures et des encaissements, PDF de chaque document), les corriger, ou
+        demander la suppression complète de votre compte en écrivant à{" "}
         <a href="mailto:barketechnologie@gmail.com">barketechnologie@gmail.com</a>. La suppression
         est faite sous 30 jours ; les sauvegardes qui contiennent encore vos données disparaissent
         d&apos;elles-mêmes dans les 14 jours suivants.

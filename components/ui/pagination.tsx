@@ -32,7 +32,9 @@ export function Pagination({
       aria-label="Pagination"
       className="flex items-center justify-between gap-3 border-t border-border px-4 py-3"
     >
-      <p className="tabular text-sm text-muted-foreground">{pageRangeLabel(page, pageSize, total)}</p>
+      <p className="tabular text-sm text-muted-foreground">
+        {pageRangeLabel(page, pageSize, total)}
+      </p>
       <div className="flex items-center gap-2">
         {page > 1 ? (
           <Button asChild variant="outline" size="sm">

@@ -33,7 +33,9 @@ describe("pageRangeLabel", () => {
 
 describe("pageHref", () => {
   it("garde les filtres et omet la page 1", () => {
-    expect(pageHref("/invoices", { status: "paid", q: undefined }, 1)).toBe("/invoices?status=paid");
+    expect(pageHref("/invoices", { status: "paid", q: undefined }, 1)).toBe(
+      "/invoices?status=paid",
+    );
     expect(pageHref("/invoices", { status: "paid" }, 2)).toBe("/invoices?status=paid&page=2");
   });
 

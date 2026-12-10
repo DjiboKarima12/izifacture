@@ -87,7 +87,12 @@ async function createUser(tag) {
   const user = must(
     await admin("/auth/v1/admin/users", {
       method: "POST",
-      body: { email, password, email_confirm: true, user_metadata: { full_name: `Test RLS ${tag}` } },
+      body: {
+        email,
+        password,
+        email_confirm: true,
+        user_metadata: { full_name: `Test RLS ${tag}` },
+      },
     }),
     `création du compte ${tag}`,
   );
@@ -152,14 +157,28 @@ async function main() {
     await asA("/rest/v1/invoices", {
       method: "POST",
       prefer: "return=representation",
-      body: { org_id: orgA, client_id: client.id, type: "invoice", issue_date: today, due_date: today, currency: "XOF" },
+      body: {
+        org_id: orgA,
+        client_id: client.id,
+        type: "invoice",
+        issue_date: today,
+        due_date: today,
+        currency: "XOF",
+      },
     }),
     "facture de A",
   );
   must(
     await asA("/rest/v1/invoice_items", {
       method: "POST",
-      body: { invoice_id: invoice.id, position: 0, description: "Article", quantity: 2, unit_price: 5000, tax_rate: 0 },
+      body: {
+        invoice_id: invoice.id,
+        position: 0,
+        description: "Article",
+        quantity: 2,
+        unit_price: 5000,
+        tax_rate: 0,
+      },
     }),
     "ligne de A",
   );
@@ -204,17 +223,31 @@ async function main() {
     const result = await asB(`/rest/v1/${table}?select=*&${filter}`);
     // Refus (401/403/404) ou liste vide : les deux protègent. Une ligne lue = fuite.
     const leaked = result.ok && Array.isArray(result.data) && result.data.length > 0;
-    check(!leaked, `${table} : rien de visible`, leaked ? `${result.data.length} ligne(s) lue(s)` : "");
+    check(
+      !leaked,
+      `${table} : rien de visible`,
+      leaked ? `${result.data.length} ligne(s) lue(s)` : "",
+    );
   }
 
-  const stats = await asB("/rest/v1/rpc/dashboard_stats", { method: "POST", body: { p_org: orgA } });
+  const stats = await asB("/rest/v1/rpc/dashboard_stats", {
+    method: "POST",
+    body: { p_org: orgA },
+  });
   const statsLeak =
-    stats.ok && stats.data && Number(stats.data.invoiceCount ?? 0) + Number(stats.data.totalInvoiced ?? 0) > 0;
+    stats.ok &&
+    stats.data &&
+    Number(stats.data.invoiceCount ?? 0) + Number(stats.data.totalInvoiced ?? 0) > 0;
   check(!statsLeak, "dashboard_stats de A : rien de visible", JSON.stringify(stats.data));
 
-  const monthly = await asB("/rest/v1/rpc/monthly_totals", { method: "POST", body: { p_org: orgA, p_months: 12 } });
+  const monthly = await asB("/rest/v1/rpc/monthly_totals", {
+    method: "POST",
+    body: { p_org: orgA, p_months: 12 },
+  });
   const monthlyLeak =
-    monthly.ok && Array.isArray(monthly.data) && monthly.data.some((row) => Number(row.invoiced) + Number(row.paid) > 0);
+    monthly.ok &&
+    Array.isArray(monthly.data) &&
+    monthly.data.some((row) => Number(row.invoiced) + Number(row.paid) > 0);
   check(!monthlyLeak, "monthly_totals de A : rien de visible");
 
   console.log("\nB tente de MODIFIER les données de A :");
@@ -243,7 +276,10 @@ async function main() {
   check(!touched(patchOrg), "renommer la boutique de A : refusé");
 
   console.log("\nB tente d'ÉCRIRE dans la boutique de A :");
-  const insertClient = await asB("/rest/v1/clients", { method: "POST", body: { org_id: orgA, name: "Intrus" } });
+  const insertClient = await asB("/rest/v1/clients", {
+    method: "POST",
+    body: { org_id: orgA, name: "Intrus" },
+  });
   check(!insertClient.ok, "créer un client chez A : refusé");
   const insertInvoice = await asB("/rest/v1/invoices", {
     method: "POST",
@@ -283,8 +319,14 @@ async function main() {
 
   // Rien n'a bougé chez A, vu par l'administrateur.
   const [after] = must(await admin(`/rest/v1/clients?select=name&id=eq.${client.id}`), "relecture");
-  const paymentsLeft = must(await admin(`/rest/v1/payments?select=id&org_id=eq.${orgA}`), "relecture");
-  check(after.name === "Client secret de A" && paymentsLeft.length === 1, "les données de A sont intactes");
+  const paymentsLeft = must(
+    await admin(`/rest/v1/payments?select=id&org_id=eq.${orgA}`),
+    "relecture",
+  );
+  check(
+    after.name === "Client secret de A" && paymentsLeft.length === 1,
+    "les données de A sont intactes",
+  );
 
   console.log("\nUn visiteur non connecté :");
   for (const [table, filter] of [
@@ -303,11 +345,13 @@ async function cleanup() {
   // Supprimer la boutique emporte tout en cascade (migration 20261210120000).
   for (const org of created.orgs) {
     const result = await admin(`/rest/v1/organizations?id=eq.${org}`, { method: "DELETE" });
-    if (!result.ok) console.error(`  ! boutique ${org} non supprimée : ${JSON.stringify(result.data)}`);
+    if (!result.ok)
+      console.error(`  ! boutique ${org} non supprimée : ${JSON.stringify(result.data)}`);
   }
   for (const user of created.users) {
     const result = await admin(`/auth/v1/admin/users/${user}`, { method: "DELETE" });
-    if (!result.ok) console.error(`  ! compte ${user} non supprimé : ${JSON.stringify(result.data)}`);
+    if (!result.ok)
+      console.error(`  ! compte ${user} non supprimé : ${JSON.stringify(result.data)}`);
   }
 }
 
