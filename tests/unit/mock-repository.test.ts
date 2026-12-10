@@ -6,7 +6,7 @@ import { DomainError } from "@/lib/data/repository";
 import { computeTotals } from "@/lib/tax";
 import { addMonths, todayIso } from "@/lib/dates";
 import { monthBounds, resolvePlan } from "@/lib/plan";
-import { deriveDisplayStatus } from "@/lib/status";
+import { deriveDisplayStatus, isOutstanding } from "@/lib/status";
 import type { InvoiceInput } from "@/lib/domain/schemas";
 
 const { clients, invoices, payments } = mockRepositories;
@@ -298,6 +298,37 @@ describe("filtres de liste", () => {
     expect(rows.every((invoice) => invoice.type === "quote")).toBe(true);
   });
 
+  it("« à encaisser » regroupe envoyées et partielles, en retard comprises", async () => {
+    const { rows, total } = await invoices.list(DEMO_ORG_ID, { status: "outstanding", pageSize: 1000 });
+    const expected = getMockDb().invoices.filter(
+      (invoice) => invoice.orgId === DEMO_ORG_ID && isOutstanding(invoice.status),
+    ).length;
+    expect(total).toBe(expected);
+    expect(rows.every((invoice) => isOutstanding(invoice.status))).toBe(true);
+  });
+
+  it("retrouve les avoirs d'une facture", async () => {
+    const draft = await invoices.createDraft(DEMO_ORG_ID, draftInput(), null);
+    const issued = await invoices.issue(DEMO_ORG_ID, draft.id);
+    const note = await invoices.createCreditNote(DEMO_ORG_ID, issued.id, DEMO_USER_ID);
+
+    const { rows } = await invoices.list(DEMO_ORG_ID, {
+      type: "credit_note",
+      parentInvoiceId: issued.id,
+    });
+    expect(rows.map((row) => row.id)).toEqual([note.id]);
+  });
+
+  it("pagine sans perdre ni répéter de ligne", async () => {
+    const all = await invoices.list(DEMO_ORG_ID, { pageSize: 1000 });
+    const first = await invoices.list(DEMO_ORG_ID, { page: 1, pageSize: 3 });
+    const second = await invoices.list(DEMO_ORG_ID, { page: 2, pageSize: 3 });
+    expect(first.total).toBe(all.total);
+    expect([...first.rows, ...second.rows].map((row) => row.id)).toEqual(
+      all.rows.slice(0, 6).map((row) => row.id),
+    );
+  });
+
   it("ne renvoie rien pour une organisation inconnue", async () => {
     const { rows, total } = await invoices.list(crypto.randomUUID());
     expect(rows).toHaveLength(0);
@@ -379,5 +410,49 @@ describe("comptage pour le quota mensuel", () => {
   it("part d'un plan gratuit sur l'organisation de démonstration", async () => {
     const subscription = await mockRepositories.organizations.getSubscription(DEMO_ORG_ID);
     expect(resolvePlan(subscription.plan, subscription.status)).toBe("free");
+  });
+});
+
+describe("totaux par client", () => {
+  it("compte toutes les factures émises du client, hors brouillons, devis et annulées", async () => {
+    const clientId = getMockDb().clients[0]!.id;
+    const before = (await invoices.clientTotals(DEMO_ORG_ID, [clientId]))[clientId] ?? {
+      invoiced: 0,
+      paid: 0,
+    };
+
+    const issued = await invoices.issue(
+      DEMO_ORG_ID,
+      (await invoices.createDraft(DEMO_ORG_ID, draftInput({ clientId }), null)).id,
+    );
+    await invoices.createDraft(DEMO_ORG_ID, draftInput({ clientId }), null); // brouillon : ignoré
+    await payments.record(
+      DEMO_ORG_ID,
+      { invoiceId: issued.id, amount: 50_000, paidAt: todayIso(), method: "cash", reference: null, note: null },
+      null,
+    );
+
+    const after = (await invoices.clientTotals(DEMO_ORG_ID, [clientId]))[clientId]!;
+    expect(after.invoiced - before.invoiced).toBe(issued.total);
+    expect(after.paid - before.paid).toBe(50_000);
+  });
+
+  it("ne renvoie que les clients demandés", async () => {
+    const totals = await invoices.clientTotals(DEMO_ORG_ID, []);
+    expect(totals).toEqual({});
+  });
+});
+
+describe("clients créés depuis une date", () => {
+  it("ne garde que les clients créés à partir de la date", async () => {
+    const created = await clients.create(DEMO_ORG_ID, { name: "Nouveau venu" } as never);
+    const { rows } = await clients.list(DEMO_ORG_ID, {
+      createdFrom: created.createdAt.slice(0, 10) as never,
+      pageSize: 1000,
+    });
+    expect(rows.some((client) => client.id === created.id)).toBe(true);
+    expect(rows.every((client) => client.createdAt.slice(0, 10) >= created.createdAt.slice(0, 10))).toBe(
+      true,
+    );
   });
 });

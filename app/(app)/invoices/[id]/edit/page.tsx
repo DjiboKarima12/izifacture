@@ -21,9 +21,9 @@ export default async function EditInvoicePage({ params }: { params: { id: string
   if (!isEditable(invoice.status)) redirect(`/invoices/${invoice.id}`);
 
   const [{ rows: clients }, { rows: products }, { rows: invoices }] = await Promise.all([
-    repositories.clients.list(session.orgId, { pageSize: 200 }),
-    repositories.products.list(session.orgId, { pageSize: 500 }),
-    repositories.invoices.list(session.orgId, { type: "invoice", pageSize: 500 }),
+    repositories.clients.list(session.orgId, { pageSize: 1000 }),
+    repositories.products.list(session.orgId, { pageSize: 1000 }),
+    repositories.invoices.list(session.orgId, { type: "invoice", pageSize: 50 }),
   ]);
 
   const year = Number(todayIso().slice(0, 4));

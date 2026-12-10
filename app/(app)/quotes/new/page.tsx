@@ -24,9 +24,9 @@ export default async function NewQuotePage() {
   const session = await getSession();
 
   const [{ rows: clients }, { rows: products }, { rows: quotes }] = await Promise.all([
-    repositories.clients.list(session.orgId, { pageSize: 200 }),
-    repositories.products.list(session.orgId, { pageSize: 500 }),
-    repositories.invoices.list(session.orgId, { type: "quote", pageSize: 500 }),
+    repositories.clients.list(session.orgId, { pageSize: 1000 }),
+    repositories.products.list(session.orgId, { pageSize: 1000 }),
+    repositories.invoices.list(session.orgId, { type: "quote", pageSize: 50 }),
   ]);
 
   // Aperçu du numéro uniquement. Le vrai est attribué à l'émission, par la base,

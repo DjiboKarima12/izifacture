@@ -37,8 +37,21 @@ const QUOTE_STATUS_LABELS: Record<DisplayStatus, string> = {
   cancelled: "Refusé",
 };
 
+/** Un avoir est « émis » une fois numéroté ; il ne se paie pas et n'expire pas. */
+const CREDIT_NOTE_STATUS_LABELS: Record<DisplayStatus, string> = {
+  draft: "Brouillon",
+  sent: "Émis",
+  partially_paid: "Émis",
+  paid: "Émis",
+  overdue: "Émis",
+  expired: "Émis",
+  cancelled: "Annulé",
+};
+
 export function statusLabel(status: DisplayStatus, type: DocumentType = "invoice"): string {
-  return type === "quote" ? QUOTE_STATUS_LABELS[status] : STATUS_LABELS[status];
+  if (type === "quote") return QUOTE_STATUS_LABELS[status];
+  if (type === "credit_note") return CREDIT_NOTE_STATUS_LABELS[status];
+  return STATUS_LABELS[status];
 }
 
 /** Transitions autorisées. Toute autre transition doit être rejetée côté serveur. */
@@ -76,12 +89,14 @@ export function isOutstanding(status: InvoiceStatus): boolean {
  *
  * Le sens de `dueDate` dépend du type : échéance de paiement pour une facture,
  * date de fin de validité pour un devis. Un devis dépassé est donc « expiré »,
- * pas « en retard » — il ne doit rien.
+ * pas « en retard » — il ne doit rien. Un AVOIR ne se règle pas par le client :
+ * il n'est jamais en retard, quelle que soit sa date.
  */
 export function deriveDisplayStatus(
   document: Pick<Invoice, "status" | "dueDate"> & Partial<Pick<Invoice, "type">>,
   reference: IsoDate = todayIso(),
 ): DisplayStatus {
+  if (document.type === "credit_note") return document.status;
   const isPastDate = isOutstanding(document.status) && isBefore(document.dueDate, reference);
   if (!isPastDate) return document.status;
 

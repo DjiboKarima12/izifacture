@@ -44,10 +44,27 @@ export default async function InvoiceDetailPage({ params }: { params: { id: stri
   // appartiendrait à une autre organisation.
   if (!invoice) notFound();
 
-  const [payments, events] = await Promise.all([
+  const [payments, events, creditNotes, parent] = await Promise.all([
     repositories.payments.listForInvoice(session.orgId, invoice.id),
     repositories.invoices.listEvents(session.orgId, invoice.id),
+    // Les avoirs qui corrigent cette facture, et la facture qu'un avoir
+    // corrige : sans ce lien, un avoir créé était introuvable.
+    invoice.type === "invoice"
+      ? repositories.invoices
+          .list(session.orgId, { type: "credit_note", parentInvoiceId: invoice.id, pageSize: 20 })
+          .then((result) => result.rows)
+      : Promise.resolve([]),
+    invoice.parentInvoiceId
+      ? repositories.invoices.get(session.orgId, invoice.parentInvoiceId)
+      : Promise.resolve(null),
   ]);
+
+  const back =
+    invoice.type === "quote"
+      ? { href: "/quotes", label: "Retour aux devis" }
+      : invoice.type === "credit_note"
+        ? { href: "/invoices?vue=avoirs", label: "Retour aux avoirs" }
+        : { href: "/invoices", label: "Retour aux factures" };
 
   const remaining = amountDue(invoice.total, invoice.amountPaid);
   const currency = invoice.currency;
@@ -147,11 +164,11 @@ export default async function InvoiceDetailPage({ params }: { params: { id: stri
   return (
     <PageShell className="pt-0">
       <Link
-        href="/invoices"
+        href={back.href}
         className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground print:hidden"
       >
         <ArrowLeft className="size-4" aria-hidden />
-        Retour aux factures
+        {back.label}
       </Link>
 
       <div className="mt-4 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between print:hidden">
@@ -160,11 +177,39 @@ export default async function InvoiceDetailPage({ params }: { params: { id: stri
             <h1 className="tabular text-xl font-bold tracking-tight">
               {invoice.number ?? "Brouillon"}
             </h1>
-            <StatusBadge status={displayStatus} />
+            <StatusBadge status={displayStatus} type={invoice.type} />
           </div>
           <p className="mt-1 text-sm text-muted-foreground">
-            {client?.name ?? "—"} · émise le {formatDateLong(invoice.issueDate)}
+            {client?.name ?? "—"} · {invoice.type === "invoice" ? "émise" : "émis"} le{" "}
+            {formatDateLong(invoice.issueDate)}
           </p>
+          {parent ? (
+            <p className="mt-1 text-sm text-muted-foreground">
+              Avoir sur la facture{" "}
+              <Link
+                href={`/invoices/${parent.id}`}
+                className="tabular font-medium text-foreground underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                {parent.number ?? "brouillon"}
+              </Link>
+            </p>
+          ) : null}
+          {creditNotes.length > 0 ? (
+            <p className="mt-1 text-sm text-muted-foreground">
+              {creditNotes.length > 1 ? "Avoirs" : "Avoir"} :{" "}
+              {creditNotes.map((note, index) => (
+                <span key={note.id}>
+                  {index > 0 ? ", " : null}
+                  <Link
+                    href={`/invoices/${note.id}`}
+                    className="tabular font-medium text-foreground underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    {note.number ?? "brouillon"}
+                  </Link>
+                </span>
+              ))}
+            </p>
+          ) : null}
         </div>
 
         <InvoiceDetailActions

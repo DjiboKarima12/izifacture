@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { FileText, Plus, Search } from "lucide-react";
 
 import { PageShell } from "@/components/layout/page-shell";
@@ -10,6 +11,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
+import { Pagination } from "@/components/ui/pagination";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { getSession } from "@/lib/auth/session";
 import { repositories, type InvoiceListFilters } from "@/lib/data";
@@ -17,9 +19,12 @@ import { formatAmount } from "@/lib/money";
 import { formatDate } from "@/lib/dates";
 import { deriveDisplayStatus, STATUS_LABELS } from "@/lib/status";
 import { amountDue } from "@/lib/tax";
+import { pageCount, pageHref, parsePage } from "@/lib/pagination";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Factures" };
+
+const PAGE_SIZE = 50;
 
 const FILTERS = [
   { value: "", label: "Toutes" },
@@ -33,7 +38,7 @@ const FILTERS = [
 export default async function InvoicesPage({
   searchParams,
 }: {
-  searchParams: { status?: string; q?: string };
+  searchParams: { status?: string; q?: string; page?: string; vue?: string };
 }) {
   const session = await getSession();
 
@@ -41,18 +46,34 @@ export default async function InvoicesPage({
     ? (searchParams.status as InvoiceListFilters["status"])
     : undefined;
 
+  // Les avoirs ont leur onglet ici plutôt qu'une page à part : ce sont des
+  // corrections de factures, on les cherche au même endroit.
+  const avoirs = searchParams.vue === "avoirs";
+  const page = parsePage(searchParams.page);
+  const params = avoirs
+    ? { vue: "avoirs", q: searchParams.q }
+    : { status: status || undefined, q: searchParams.q };
+
   const { rows, total } = await repositories.invoices.list(session.orgId, {
-    type: "invoice",
-    status: status || undefined,
+    type: avoirs ? "credit_note" : "invoice",
+    status: avoirs ? undefined : status || undefined,
     search: searchParams.q,
-    pageSize: 50,
+    page,
+    pageSize: PAGE_SIZE,
   });
+
+  // Lien périmé (« page 9 » d'une liste qui n'en a plus que 3) : dernière page.
+  if (rows.length === 0 && page > 1 && total > 0) {
+    redirect(pageHref("/invoices", params, pageCount(total, PAGE_SIZE)));
+  }
 
   return (
     <PageShell>
       <PageHeader
         title="Factures"
-        description={`${total} facture${total > 1 ? "s" : ""}`}
+        description={
+          avoirs ? `${total} avoir${total > 1 ? "s" : ""}` : `${total} facture${total > 1 ? "s" : ""}`
+        }
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <ExportMonth kind="factures" />
@@ -70,7 +91,7 @@ export default async function InvoicesPage({
         {/* Filtres en une seule rangée au-dessus du tableau. */}
         <div className="flex flex-wrap gap-1.5">
           {FILTERS.map((filter) => {
-            const active = (searchParams.status ?? "") === filter.value;
+            const active = !avoirs && (searchParams.status ?? "") === filter.value;
             const query = new URLSearchParams();
             if (filter.value) query.set("status", filter.value);
             if (searchParams.q) query.set("q", searchParams.q);
@@ -81,7 +102,7 @@ export default async function InvoicesPage({
                 href={`/invoices${query.toString() ? `?${query}` : ""}`}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "rounded-md px-3 py-1.5 text-sm font-medium transition-colors",
+                  "rounded-md px-3 py-1.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                   active
                     ? "bg-secondary text-foreground"
                     : "text-muted-foreground hover:bg-secondary/60 hover:text-foreground",
@@ -91,10 +112,23 @@ export default async function InvoicesPage({
               </Link>
             );
           })}
+          <Link
+            href={`/invoices?vue=avoirs${searchParams.q ? `&q=${encodeURIComponent(searchParams.q)}` : ""}`}
+            aria-current={avoirs ? "page" : undefined}
+            className={cn(
+              "rounded-md px-3 py-1.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              avoirs
+                ? "bg-secondary text-foreground"
+                : "text-muted-foreground hover:bg-secondary/60 hover:text-foreground",
+            )}
+          >
+            Avoirs
+          </Link>
         </div>
 
         <form className="relative sm:w-64" action="/invoices">
-          {searchParams.status ? (
+          {avoirs ? <input type="hidden" name="vue" value="avoirs" /> : null}
+          {!avoirs && searchParams.status ? (
             <input type="hidden" name="status" value={searchParams.status} />
           ) : null}
           <Search
@@ -116,12 +150,18 @@ export default async function InvoicesPage({
           {rows.length === 0 ? (
             <EmptyState
               icon={FileText}
-              title="Aucune facture ne correspond"
-              description="Ajustez les filtres, ou créez une nouvelle facture."
+              title={avoirs ? "Aucun avoir" : "Aucune facture ne correspond"}
+              description={
+                avoirs
+                  ? "Un avoir corrige une facture déjà émise. Il se crée depuis la facture concernée."
+                  : "Ajustez les filtres, ou créez une nouvelle facture."
+              }
               action={
-                <Button asChild>
-                  <Link href="/invoices/new">Créer une facture</Link>
-                </Button>
+                avoirs ? undefined : (
+                  <Button asChild>
+                    <Link href="/invoices/new">Créer une facture</Link>
+                  </Button>
+                )
               }
             />
           ) : (
@@ -160,19 +200,28 @@ export default async function InvoicesPage({
                       {formatDate(invoice.dueDate)}
                     </TableCell>
                     <TableCell>
-                      <StatusBadge status={deriveDisplayStatus(invoice)} />
+                      <StatusBadge status={deriveDisplayStatus(invoice)} type={invoice.type} />
                     </TableCell>
                     <TableCell className="tabular text-right font-medium">
                       {formatAmount(invoice.total, invoice.currency)}
                     </TableCell>
                     <TableCell className="tabular text-right text-muted-foreground">
-                      {formatAmount(amountDue(invoice.total, invoice.amountPaid), invoice.currency)}
+                      {avoirs
+                        ? "—"
+                        : formatAmount(amountDue(invoice.total, invoice.amountPaid), invoice.currency)}
                     </TableCell>
                   </TableRow>
                 ))}
               </TableBody>
             </Table>
           )}
+          <Pagination
+            page={page}
+            pageSize={PAGE_SIZE}
+            total={total}
+            basePath="/invoices"
+            params={params}
+          />
         </CardContent>
       </Card>
     </PageShell>

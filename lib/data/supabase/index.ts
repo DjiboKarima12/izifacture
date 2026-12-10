@@ -7,6 +7,7 @@ import {
   NotFoundError,
   type ClientListFilters,
   type ClientRepo,
+  type ClientTotals,
   type InvoiceListFilters,
   type InvoiceRepo,
   type OrganizationRepo,
@@ -79,6 +80,18 @@ function raise(error: PostgrestError, context: string): never {
   }
   console.error(`[supabase] ${context}`, error);
   throw new Error(`${context} : ${error.message}`);
+}
+
+/**
+ * Motif `ilike` sûr pour un filtre PostgREST.
+ *
+ * La saisie va DANS la chaîne du filtre `or(...)` : une virgule ou une
+ * parenthèse tapée dans la recherche (« Diallo, Awa ») cassait la syntaxe et
+ * faisait échouer la page. On les retire, avec les jokers `%` et `_`.
+ */
+function searchPattern(raw: string | undefined): string | null {
+  const cleaned = (raw ?? "").replace(/[,()%_*\\"]/g, " ").replace(/\s+/g, " ").trim();
+  return cleaned ? `%${cleaned}%` : null;
 }
 
 function range(page = 1, pageSize = DEFAULT_PAGE_SIZE) {
@@ -305,10 +318,8 @@ const products: ProductRepo = {
       .range(from, to);
 
     if (!filters.includeArchived) query = query.is("archived_at", null);
-    if (filters.search) {
-      const pattern = `%${filters.search}%`;
-      query = query.or(`name.ilike.${pattern},barcode.ilike.${pattern}`);
-    }
+    const search = searchPattern(filters.search);
+    if (search) query = query.or(`name.ilike.${search},barcode.ilike.${search}`);
 
     const { data, error, count } = await query;
     if (error) raise(error, "lecture des produits");
@@ -425,10 +436,9 @@ const clients: ClientRepo = {
       .range(from, to);
 
     if (!filters.includeArchived) query = query.is("archived_at", null);
-    if (filters.search) {
-      const pattern = `%${filters.search}%`;
-      query = query.or(`name.ilike.${pattern},email.ilike.${pattern}`);
-    }
+    if (filters.createdFrom) query = query.gte("created_at", filters.createdFrom);
+    const search = searchPattern(filters.search);
+    if (search) query = query.or(`name.ilike.${search},email.ilike.${search}`);
 
     const { data, error, count } = await query;
     if (error) raise(error, "lecture des clients");
@@ -564,19 +574,41 @@ const invoices: InvoiceRepo = {
 
     if (filters.type) query = query.eq("type", filters.type);
     if (filters.clientId) query = query.eq("client_id", filters.clientId);
+    if (filters.parentInvoiceId) query = query.eq("parent_invoice_id", filters.parentInvoiceId);
     if (filters.from) query = query.gte("issue_date", filters.from);
     if (filters.to) query = query.lte("issue_date", filters.to);
 
     if (filters.status === "overdue") {
       // `overdue` n'est pas stocké : on rejoue sa dérivation en SQL.
       query = query.in("status", ["sent", "partially_paid"]).lt("due_date", todayIso());
+    } else if (filters.status === "outstanding") {
+      query = query.in("status", ["sent", "partially_paid"]);
+    } else if (filters.status === "sent" || filters.status === "partially_paid") {
+      // Même dérivation à l'envers : une facture en retard s'affiche « En
+      // retard », elle ne doit pas réapparaître sous « Envoyée ».
+      query = query.eq("status", filters.status).gte("due_date", todayIso());
     } else if (filters.status) {
       query = query.eq("status", filters.status);
     }
 
-    if (filters.search) {
-      const pattern = `%${filters.search}%`;
-      query = query.or(`number.ilike.${pattern}`);
+    const search = searchPattern(filters.search);
+    if (search) {
+      // Le nom du client vit dans une autre table : PostgREST ne sait pas le
+      // mettre dans le même `or`. On cherche d'abord les clients, puis on
+      // retient les factures dont le numéro OU le client correspond.
+      const { data: matching, error: clientError } = await supabase
+        .from("clients")
+        .select("id")
+        .eq("org_id", orgId)
+        .ilike("name", search)
+        .limit(200);
+      if (clientError) raise(clientError, "recherche des clients");
+      const ids = (matching ?? []).map((row) => (row as { id: string }).id);
+      query = query.or(
+        ids.length > 0
+          ? `number.ilike.${search},client_id.in.(${ids.join(",")})`
+          : `number.ilike.${search}`,
+      );
     }
 
     const { data, error, count } = await query;
@@ -784,6 +816,37 @@ const invoices: InvoiceRepo = {
     return (data ?? []).map((row) => toInvoiceEvent(row as never));
   },
 
+  async clientTotals(orgId, clientIds) {
+    const totals: Record<string, ClientTotals> = {};
+    if (clientIds.length === 0) return totals;
+
+    const supabase = createSupabaseServerClient();
+    // Par tranches : PostgREST plafonne une réponse à 1 000 lignes, et un
+    // total amputé en silence serait un chiffre d'affaires faux.
+    const CHUNK = 1000;
+    for (let from = 0; ; from += CHUNK) {
+      const { data, error } = await supabase
+        .from("invoices")
+        .select("client_id, total, amount_paid")
+        .eq("org_id", orgId)
+        .eq("type", "invoice")
+        .not("status", "in", "(draft,cancelled)")
+        .in("client_id", clientIds)
+        .order("id")
+        .range(from, from + CHUNK - 1);
+      if (error) raise(error, "totaux par client");
+
+      const rows = (data ?? []) as Array<{ client_id: string; total: number; amount_paid: number }>;
+      for (const row of rows) {
+        const current = (totals[row.client_id] ??= { invoiced: 0, paid: 0 });
+        current.invoiced += Number(row.total);
+        current.paid += Number(row.amount_paid);
+      }
+      if (rows.length < CHUNK) break;
+    }
+    return totals;
+  },
+
   async stats(orgId): Promise<DashboardStats> {
     const supabase = createSupabaseServerClient();
     const { data, error } = await supabase.rpc("dashboard_stats", { p_org: orgId });
@@ -854,10 +917,10 @@ const payments: PaymentRepo = {
       if (filters.to) query = query.lte("paid_at", filters.to);
       if (filters.minAmount !== undefined) query = query.gte("amount", filters.minAmount);
       if (filters.maxAmount !== undefined) query = query.lte("amount", filters.maxAmount);
-      if (filters.search) {
-        const pattern = `%${filters.search}%`;
+      const search = searchPattern(filters.search);
+      if (search) {
         query = query.or(
-          `invoice_number.ilike.${pattern},client_name.ilike.${pattern},reference.ilike.${pattern}`,
+          `invoice_number.ilike.${search},client_name.ilike.${search},reference.ilike.${search}`,
         );
       }
       return query;
@@ -870,8 +933,20 @@ const payments: PaymentRepo = {
 
     // Le total du bandeau porte sur TOUTES les lignes filtrées, pas seulement
     // celles de la page : il faut donc une seconde requête sur les montants.
-    const { data: amounts, error: amountError } = await build().select("amount");
-    if (amountError) raise(amountError, "somme des encaissements");
+    // Par tranches de 1 000 : PostgREST n'en renvoie pas plus d'un coup, et
+    // une somme amputée en silence serait un chiffre faux.
+    let totalAmount = 0;
+    const CHUNK = 1000;
+    for (let start = 0; ; start += CHUNK) {
+      const { data: amounts, error: amountError } = await build()
+        .select("amount")
+        .order("id")
+        .range(start, start + CHUNK - 1);
+      if (amountError) raise(amountError, "somme des encaissements");
+      const chunk = (amounts ?? []) as Array<{ amount: number }>;
+      for (const row of chunk) totalAmount += Number(row.amount);
+      if (chunk.length < CHUNK) break;
+    }
 
     type ViewRow = PaymentRow & {
       invoice_number: string | null;
@@ -900,10 +975,7 @@ const payments: PaymentRepo = {
         };
       }),
       total: count ?? 0,
-      totalAmount: ((amounts ?? []) as Array<{ amount: number }>).reduce(
-        (sum, row) => sum + Number(row.amount),
-        0,
-      ),
+      totalAmount,
     };
   },
 

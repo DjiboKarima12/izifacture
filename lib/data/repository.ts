@@ -47,10 +47,15 @@ export type Paginated<T> = {
 };
 
 export type InvoiceListFilters = {
-  /** `overdue` est un filtre dérivé, pas un statut persisté. */
-  status?: InvoiceStatus | "overdue";
+  /**
+   * `overdue` est un filtre dérivé, pas un statut persisté. `outstanding` =
+   * reste à encaisser (envoyée ou partiellement payée, en retard ou non).
+   */
+  status?: InvoiceStatus | "overdue" | "outstanding";
   type?: DocumentType;
   clientId?: UUID;
+  /** Avoirs rattachés à une facture. */
+  parentInvoiceId?: UUID;
   search?: string;
   from?: IsoDate;
   to?: IsoDate;
@@ -60,6 +65,8 @@ export type InvoiceListFilters = {
 
 export type ClientListFilters = {
   search?: string;
+  /** Clients créés à partir de cette date incluse. */
+  createdFrom?: IsoDate;
   includeArchived?: boolean;
   page?: number;
   pageSize?: number;
@@ -72,6 +79,9 @@ export type ProductListFilters = {
   page?: number;
   pageSize?: number;
 };
+
+/** Facturé et encaissé d'un client — factures émises, hors annulées. */
+export type ClientTotals = { invoiced: number; paid: number };
 
 export type PaymentListFilters = {
   /** Numéro de facture ou nom du client. */
@@ -195,6 +205,12 @@ export interface InvoiceRepo {
    * repasser sous le quota. Les devis et les avoirs sont exclus (cf. `lib/plan`).
    */
   countIssuedBetween(orgId: UUID, from: IsoDate, to: IsoDate): Promise<number>;
+
+  /**
+   * Totaux par client, calculés sur TOUTES les factures émises — pas sur une
+   * page de liste. `clientIds` borne le calcul aux clients affichés.
+   */
+  clientTotals(orgId: UUID, clientIds: UUID[]): Promise<Record<UUID, ClientTotals>>;
 
   listEvents(orgId: UUID, invoiceId: UUID): Promise<InvoiceEvent[]>;
   stats(orgId: UUID, reference?: IsoDate): Promise<DashboardStats>;

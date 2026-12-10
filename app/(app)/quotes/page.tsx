@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { Plus, Receipt } from "lucide-react";
 
 import { PageShell } from "@/components/layout/page-shell";
@@ -7,6 +8,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
+import { Pagination } from "@/components/ui/pagination";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { getSession } from "@/lib/auth/session";
@@ -14,22 +16,33 @@ import { repositories } from "@/lib/data";
 import { formatAmount } from "@/lib/money";
 import { formatDate } from "@/lib/dates";
 import { deriveDisplayStatus } from "@/lib/status";
+import { pageCount, pageHref, parsePage } from "@/lib/pagination";
 
 export const metadata: Metadata = { title: "Devis" };
+
+const PAGE_SIZE = 50;
 
 export default async function QuotesPage({
   searchParams,
 }: {
-  searchParams: { q?: string };
+  searchParams: { q?: string; page?: string };
 }) {
   const session = await getSession();
   const search = searchParams.q?.trim() || undefined;
 
+  const page = parsePage(searchParams.page);
+  const params = { q: search };
+
   const { rows, total } = await repositories.invoices.list(session.orgId, {
     type: "quote",
     search,
-    pageSize: 100,
+    page,
+    pageSize: PAGE_SIZE,
   });
+
+  if (rows.length === 0 && page > 1 && total > 0) {
+    redirect(pageHref("/quotes", params, pageCount(total, PAGE_SIZE)));
+  }
 
   return (
     <PageShell>
@@ -104,6 +117,7 @@ export default async function QuotesPage({
               </TableBody>
             </Table>
           )}
+          <Pagination page={page} pageSize={PAGE_SIZE} total={total} basePath="/quotes" params={params} />
         </CardContent>
       </Card>
     </PageShell>

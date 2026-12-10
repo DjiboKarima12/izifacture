@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { ArrowLeft, FileText, Mail, MapPin, Phone, Receipt } from "lucide-react";
 
 import { PageShell } from "@/components/layout/page-shell";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { EmptyState } from "@/components/ui/empty-state";
+import { Pagination } from "@/components/ui/pagination";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ClientDetailActions } from "@/components/clients/client-detail-actions";
@@ -16,10 +17,19 @@ import { formatAmount } from "@/lib/money";
 import { formatDate } from "@/lib/dates";
 import { deriveDisplayStatus } from "@/lib/status";
 import { amountDue } from "@/lib/tax";
+import { pageCount, pageHref, parsePage } from "@/lib/pagination";
 
 export const metadata: Metadata = { title: "Client" };
 
-export default async function ClientDetailPage({ params }: { params: { id: string } }) {
+const PAGE_SIZE = 25;
+
+export default async function ClientDetailPage({
+  params,
+  searchParams,
+}: {
+  params: { id: string };
+  searchParams: { page?: string };
+}) {
   const session = await getSession();
   const client = await repositories.clients.get(session.orgId, params.id);
 
@@ -27,18 +37,23 @@ export default async function ClientDetailPage({ params }: { params: { id: strin
   // appartenant à une autre organisation.
   if (!client) notFound();
 
-  const { rows: documents } = await repositories.invoices.list(session.orgId, {
-    clientId: client.id,
-    pageSize: 200,
-  });
+  const page = parsePage(searchParams.page);
+  const basePath = `/clients/${client.id}`;
+
+  const [{ rows: documents, total: documentCount }, totals] = await Promise.all([
+    repositories.invoices.list(session.orgId, { clientId: client.id, page, pageSize: PAGE_SIZE }),
+    // Calculés en base sur toutes ses factures émises — pas sur la page
+    // affichée. Brouillons, devis et annulées ne sont pas du chiffre d'affaires.
+    repositories.invoices.clientTotals(session.orgId, [client.id]),
+  ]);
+
+  if (documents.length === 0 && page > 1 && documentCount > 0) {
+    redirect(pageHref(basePath, {}, pageCount(documentCount, PAGE_SIZE)));
+  }
 
   const currency = session.organization.currency;
-  // Brouillons, devis et documents annulés ne sont pas du chiffre d'affaires.
-  const billable = documents.filter(
-    (row) => row.type === "invoice" && row.status !== "draft" && row.status !== "cancelled",
-  );
-  const invoiced = billable.reduce((sum, row) => sum + row.total, 0);
-  const paid = billable.reduce((sum, row) => sum + row.amountPaid, 0);
+  const invoiced = totals[client.id]?.invoiced ?? 0;
+  const paid = totals[client.id]?.paid ?? 0;
 
   return (
     <PageShell className="pt-0">
@@ -61,12 +76,12 @@ export default async function ClientDetailPage({ params }: { params: { id: strin
             ) : null}
           </div>
           <p className="mt-1 text-sm text-muted-foreground">
-            {documents.length} document{documents.length > 1 ? "s" : ""} ·{" "}
+            {documentCount} document{documentCount > 1 ? "s" : ""} ·{" "}
             {formatAmount(invoiced, currency)} facturés
           </p>
         </div>
 
-        <ClientDetailActions client={client} invoiceCount={documents.length} />
+        <ClientDetailActions client={client} invoiceCount={documentCount} />
       </div>
 
       {/* `min-w-0` : sans lui, le tableau des documents élargit la grille et
@@ -187,7 +202,7 @@ export default async function ClientDetailPage({ params }: { params: { id: strin
                         {formatDate(document.issueDate)}
                       </TableCell>
                       <TableCell>
-                        <StatusBadge status={deriveDisplayStatus(document)} />
+                        <StatusBadge status={deriveDisplayStatus(document)} type={document.type} />
                       </TableCell>
                       <TableCell className="tabular pr-6 text-right font-medium">
                         {formatAmount(document.total, document.currency)}
@@ -197,6 +212,7 @@ export default async function ClientDetailPage({ params }: { params: { id: strin
                 </TableBody>
               </Table>
             )}
+            <Pagination page={page} pageSize={PAGE_SIZE} total={documentCount} basePath={basePath} />
           </CardContent>
         </Card>
       </div>

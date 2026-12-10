@@ -98,6 +98,14 @@ describe("deriveDisplayStatus", () => {
   });
 });
 
+describe("deriveDisplayStatus — avoirs", () => {
+  it("ne marque jamais un avoir en retard : il ne se règle pas", () => {
+    expect(
+      deriveDisplayStatus({ type: "credit_note", status: "sent", dueDate: "2026-08-01" }, "2026-08-12"),
+    ).toBe("sent");
+  });
+});
+
 describe("deriveDisplayStatus — devis", () => {
   const today = "2026-08-12";
 

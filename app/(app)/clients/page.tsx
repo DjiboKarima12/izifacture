@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { Mail, Phone, Plus, Users } from "lucide-react";
 
 import { ClientFormDialog } from "@/components/clients/client-form-dialog";
@@ -9,34 +10,45 @@ import { PageHeader } from "@/components/ui/page-header";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
+import { Pagination } from "@/components/ui/pagination";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { getSession } from "@/lib/auth/session";
 import { repositories } from "@/lib/data";
 import { formatAmount } from "@/lib/money";
+import { pageCount, pageHref, parsePage } from "@/lib/pagination";
 
 export const metadata: Metadata = { title: "Clients" };
+
+const PAGE_SIZE = 50;
 
 export default async function ClientsPage({
   searchParams,
 }: {
-  searchParams: { q?: string };
+  searchParams: { q?: string; page?: string };
 }) {
   const session = await getSession();
   const search = searchParams.q?.trim() || undefined;
 
-  const [{ rows: clients, total }, { rows: invoices }] = await Promise.all([
-    repositories.clients.list(session.orgId, { search, pageSize: 100 }),
-    repositories.invoices.list(session.orgId, { type: "invoice", pageSize: 500 }),
-  ]);
+  const page = parsePage(searchParams.page);
+  const params = { q: search };
 
-  // Chiffre d'affaires par client, brouillons et annulées exclus.
-  const revenue = new Map<string, number>();
-  for (const invoice of invoices) {
-    if (invoice.status === "draft" || invoice.status === "cancelled") continue;
-    // Une vente au comptoir n'a pas de client : elle ne s'impute à personne.
-    if (!invoice.clientId) continue;
-    revenue.set(invoice.clientId, (revenue.get(invoice.clientId) ?? 0) + invoice.total);
+  const { rows: clients, total } = await repositories.clients.list(session.orgId, {
+    search,
+    page,
+    pageSize: PAGE_SIZE,
+  });
+
+  if (clients.length === 0 && page > 1 && total > 0) {
+    redirect(pageHref("/clients", params, pageCount(total, PAGE_SIZE)));
   }
+
+  // Chiffre d'affaires de chaque client affiché, calculé sur TOUTES ses
+  // factures émises (brouillons et annulées exclus) — et non sur les 500
+  // dernières factures de la boutique, ce qui sous-estimait les anciens clients.
+  const totals = await repositories.invoices.clientTotals(
+    session.orgId,
+    clients.map((client) => client.id),
+  );
 
   return (
     <PageShell>
@@ -114,13 +126,14 @@ export default async function ClientsPage({
                       {[client.city, client.country].filter(Boolean).join(", ") || "—"}
                     </TableCell>
                     <TableCell className="tabular text-right font-medium">
-                      {formatAmount(revenue.get(client.id) ?? 0, session.organization.currency)}
+                      {formatAmount(totals[client.id]?.invoiced ?? 0, session.organization.currency)}
                     </TableCell>
                   </TableRow>
                 ))}
               </TableBody>
             </Table>
           )}
+          <Pagination page={page} pageSize={PAGE_SIZE} total={total} basePath="/clients" params={params} />
         </CardContent>
       </Card>
     </PageShell>

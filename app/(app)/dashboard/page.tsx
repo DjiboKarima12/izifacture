@@ -21,7 +21,8 @@ import { getSession } from "@/lib/auth/session";
 import { repositories } from "@/lib/data";
 import { formatAmount } from "@/lib/money";
 import { formatDate, todayIso } from "@/lib/dates";
-import { deriveDisplayStatus, isOutstanding } from "@/lib/status";
+import { deriveDisplayStatus } from "@/lib/status";
+import type { IsoDate } from "@/lib/domain/types";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
@@ -38,23 +39,32 @@ export default async function DashboardPage() {
   const today = todayIso();
   const currentMonth = today.slice(0, 7);
 
-  const [stats, monthly, all, clients] = await Promise.all([
+  // Des COMPTES demandés à la base (pageSize 1, on ne garde que `total`), et
+  // non des listes de 500 filtrées ici : au-delà de 500 factures, ces chiffres
+  // devenaient faux sans le dire.
+  const [stats, monthly, recentPage, outstanding, newClientsPage] = await Promise.all([
     repositories.invoices.stats(session.orgId),
     repositories.invoices.monthlyTotals(session.orgId, 12),
-    repositories.invoices.list(session.orgId, { type: "invoice", pageSize: 500 }),
-    repositories.clients.list(session.orgId, { pageSize: 500 }),
+    repositories.invoices.list(session.orgId, { type: "invoice", pageSize: 5 }),
+    repositories.invoices.list(session.orgId, {
+      type: "invoice",
+      status: "outstanding",
+      pageSize: 1,
+    }),
+    repositories.clients.list(session.orgId, {
+      createdFrom: `${currentMonth}-01` as IsoDate,
+      pageSize: 1,
+    }),
   ]);
 
-  const recent = all.rows.slice(0, 5);
-  const outstandingCount = all.rows.filter((invoice) => isOutstanding(invoice.status)).length;
+  const recent = recentPage.rows;
+  const outstandingCount = outstanding.total;
 
   const thisMonth = monthly.at(-1);
   const lastMonth = monthly.at(-2);
   const paidDelta = thisMonth && lastMonth ? formatDelta(thisMonth.paid, lastMonth.paid) : null;
 
-  const newClients = clients.rows.filter(
-    (client) => client.createdAt.slice(0, 7) === currentMonth,
-  ).length;
+  const newClients = newClientsPage.total;
 
   const firstName = session.user.name.split(" ")[0];
 

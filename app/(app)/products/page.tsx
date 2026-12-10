@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import { Barcode, Package, Pencil, Plus } from "lucide-react";
 
 import { ProductFormDialog } from "@/components/products/product-form-dialog";
@@ -7,12 +8,16 @@ import { PageHeader } from "@/components/ui/page-header";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
+import { Pagination } from "@/components/ui/pagination";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { getSession } from "@/lib/auth/session";
 import { repositories } from "@/lib/data";
 import { formatAmount } from "@/lib/money";
+import { pageCount, pageHref, parsePage } from "@/lib/pagination";
 
 export const metadata: Metadata = { title: "Produits" };
+
+const PAGE_SIZE = 100;
 
 /**
  * Catalogue des articles vendus.
@@ -21,14 +26,25 @@ export const metadata: Metadata = { title: "Produits" };
  * taux à chaque vente — à cinquante ventes par jour, c'est la principale perte
  * de temps et la principale source de fautes de frappe sur un prix.
  */
-export default async function ProductsPage({ searchParams }: { searchParams: { q?: string } }) {
+export default async function ProductsPage({
+  searchParams,
+}: {
+  searchParams: { q?: string; page?: string };
+}) {
   const session = await getSession();
   const search = searchParams.q?.trim() || undefined;
+  const page = parsePage(searchParams.page);
+  const params = { q: search };
 
   const { rows: products, total } = await repositories.products.list(session.orgId, {
     search,
-    pageSize: 200,
+    page,
+    pageSize: PAGE_SIZE,
   });
+
+  if (products.length === 0 && page > 1 && total > 0) {
+    redirect(pageHref("/products", params, pageCount(total, PAGE_SIZE)));
+  }
 
   const { currency, defaultTaxRate } = session.organization;
 
@@ -38,7 +54,9 @@ export default async function ProductsPage({ searchParams }: { searchParams: { q
    * afficher pour les voir échouer au clic.
    */
   const peutModifier = session.role === "owner" || session.role === "admin";
-  const avecCode = products.filter((product) => product.barcode !== null).length;
+  // Compté sur la page affichée : n'est montré que si tout le catalogue y tient.
+  const avecCode =
+    total <= PAGE_SIZE ? products.filter((product) => product.barcode !== null).length : 0;
 
   return (
     <PageShell>
@@ -143,6 +161,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: { q
               </TableBody>
             </Table>
           )}
+          <Pagination page={page} pageSize={PAGE_SIZE} total={total} basePath="/products" params={params} />
         </CardContent>
       </Card>
     </PageShell>

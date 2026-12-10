@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { Search, Wallet, X } from "lucide-react";
 
 import { PageShell } from "@/components/layout/page-shell";
@@ -8,6 +9,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
+import { Pagination } from "@/components/ui/pagination";
 import { Field, Input, inputClasses } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { getSession } from "@/lib/auth/session";
@@ -15,10 +17,13 @@ import { repositories } from "@/lib/data";
 import { formatAmount, parseAmountInput } from "@/lib/money";
 import { PAYMENT_METHOD_LABELS } from "@/lib/payments";
 import { formatDate, isIsoDate } from "@/lib/dates";
+import { pageCount, pageHref, parsePage } from "@/lib/pagination";
 import { cn } from "@/lib/utils";
 import { PAYMENT_METHODS, type PaymentMethod } from "@/lib/domain/types";
 
 export const metadata: Metadata = { title: "Encaissements" };
+
+const PAGE_SIZE = 50;
 
 type SearchParams = {
   q?: string;
@@ -27,6 +32,7 @@ type SearchParams = {
   to?: string;
   min?: string;
   max?: string;
+  page?: string;
 };
 
 /** Une saisie invalide est ignorée plutôt que de vider la liste sans explication. */
@@ -57,10 +63,26 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Sea
     maxAmount: parseAmount(searchParams.max),
   };
 
+  const page = parsePage(searchParams.page);
+  // Les filtres tels que saisis, pour que la page suivante les garde.
+  const params = {
+    q: searchParams.q,
+    method: searchParams.method,
+    from: searchParams.from,
+    to: searchParams.to,
+    min: searchParams.min,
+    max: searchParams.max,
+  };
+
   const { rows, total, totalAmount } = await repositories.payments.list(session.orgId, {
     ...filters,
-    pageSize: 100,
+    page,
+    pageSize: PAGE_SIZE,
   });
+
+  if (rows.length === 0 && page > 1 && total > 0) {
+    redirect(pageHref("/payments", params, pageCount(total, PAGE_SIZE)));
+  }
 
   const hasFilters = Object.values(filters).some((value) => value !== undefined);
 
@@ -230,6 +252,13 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Sea
               </TableBody>
             </Table>
           )}
+          <Pagination
+            page={page}
+            pageSize={PAGE_SIZE}
+            total={total}
+            basePath="/payments"
+            params={params}
+          />
         </CardContent>
       </Card>
     </PageShell>

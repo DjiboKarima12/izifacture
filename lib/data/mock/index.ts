@@ -12,6 +12,7 @@ import {
   DomainError,
   NotFoundError,
   type ClientListFilters,
+  type ClientTotals,
   type ClientRepo,
   type InvoiceListFilters,
   type InvoiceRepo,
@@ -28,7 +29,13 @@ import { getMockDb, mockId } from "@/lib/data/mock/seed";
 import { computeTotals } from "@/lib/tax";
 import { addDays, addMonths, todayIso } from "@/lib/dates";
 import { formatDocumentNumber, prefixFor } from "@/lib/numbering";
-import { assertTransition, deriveDisplayStatus, isEditable, statusAfterPayment } from "@/lib/status";
+import {
+  assertTransition,
+  deriveDisplayStatus,
+  isEditable,
+  isOutstanding,
+  statusAfterPayment,
+} from "@/lib/status";
 import type {
   Client,
   DashboardStats,
@@ -307,6 +314,9 @@ const clients: ClientRepo = {
       .clients.filter((client) => client.orgId === orgId)
       .filter((client) => (filters.includeArchived ? true : client.archivedAt === null))
       .filter((client) =>
+        filters.createdFrom ? client.createdAt.slice(0, 10) >= filters.createdFrom : true,
+      )
+      .filter((client) =>
         search
           ? client.name.toLowerCase().includes(search) ||
             (client.email?.toLowerCase().includes(search) ?? false)
@@ -383,10 +393,14 @@ const invoices: InvoiceRepo = {
       .filter((invoice) => invoice.orgId === orgId)
       .filter((invoice) => (filters.type ? invoice.type === filters.type : true))
       .filter((invoice) => (filters.clientId ? invoice.clientId === filters.clientId : true))
+      .filter((invoice) =>
+        filters.parentInvoiceId ? invoice.parentInvoiceId === filters.parentInvoiceId : true,
+      )
       .filter((invoice) => (filters.from ? invoice.issueDate >= filters.from : true))
       .filter((invoice) => (filters.to ? invoice.issueDate <= filters.to : true))
       .filter((invoice) => {
         if (!filters.status) return true;
+        if (filters.status === "outstanding") return isOutstanding(invoice.status);
         // `overdue` se dérive, il n'existe pas en base.
         return deriveDisplayStatus(invoice, today) === filters.status;
       })
@@ -409,6 +423,20 @@ const invoices: InvoiceRepo = {
       (row) => row.id === invoiceId && row.orgId === orgId,
     );
     return invoice ? hydrate(invoice) : null;
+  },
+
+  async clientTotals(orgId, clientIds) {
+    const wanted = new Set(clientIds);
+    const totals: Record<string, ClientTotals> = {};
+    for (const invoice of getMockDb().invoices) {
+      if (invoice.orgId !== orgId || invoice.type !== "invoice") continue;
+      if (invoice.status === "draft" || invoice.status === "cancelled") continue;
+      if (!invoice.clientId || !wanted.has(invoice.clientId)) continue;
+      const current = (totals[invoice.clientId] ??= { invoiced: 0, paid: 0 });
+      current.invoiced += invoice.total;
+      current.paid += invoice.amountPaid;
+    }
+    return totals;
   },
 
   async getByPublicToken(token) {
