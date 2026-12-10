@@ -16,7 +16,8 @@
     "test:watch": "vitest",
     "check:contrast": "node scripts/check-contrast.mjs",
     "backup": "node scripts/backup.mjs",
-    "test:rls": "node scripts/test-rls.mjs"
+    "test:rls": "node scripts/test-rls.mjs",
+    "test:db": "vitest run --config vitest.db.config.ts"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.7.1",
