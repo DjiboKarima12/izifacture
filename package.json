@@ -15,7 +15,8 @@
     "test:unit": "vitest run tests/unit",
     "test:watch": "vitest",
     "check:contrast": "node scripts/check-contrast.mjs",
-    "backup": "node scripts/backup.mjs"
+    "backup": "node scripts/backup.mjs",
+    "test:rls": "node scripts/test-rls.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.7.1",

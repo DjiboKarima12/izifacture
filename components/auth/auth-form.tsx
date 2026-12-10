@@ -209,6 +209,28 @@ export function AuthForm({
                     ? "Créer mon compte"
                     : "Se connecter"}
               </Button>
+
+              {isSignUp ? (
+                <p className="text-center text-xs text-muted-foreground">
+                  En créant un compte, vous acceptez les{" "}
+                  <Link
+                    href="/conditions"
+                    target="_blank"
+                    className="rounded-md font-medium text-interactive underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    conditions d&apos;utilisation
+                  </Link>{" "}
+                  et la{" "}
+                  <Link
+                    href="/confidentialite"
+                    target="_blank"
+                    className="rounded-md font-medium text-interactive underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    politique de confidentialité
+                  </Link>
+                  .
+                </p>
+              ) : null}
             </form>
           </CardContent>
         </Card>
@@ -217,7 +239,7 @@ export function AuthForm({
           {isSignUp ? "Vous avez déjà un compte ?" : "Pas encore de compte ?"}{" "}
           <Link
             href={next ? `${autreEcran}?next=${encodeURIComponent(next)}` : autreEcran}
-            className="font-medium text-interactive underline-offset-4 hover:underline"
+            className="rounded-md font-medium text-interactive underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             {isSignUp ? "Se connecter" : "Créer un compte"}
           </Link>

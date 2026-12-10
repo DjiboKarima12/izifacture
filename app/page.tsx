@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ArrowRight, Barcode, FileText, Hash, Printer, Wallet } from "lucide-react";
 
 import { Logo } from "@/components/layout/logo";
+import { LEGAL_LINKS } from "@/components/marketing/legal-page";
 import { Atouts } from "@/components/marketing/atouts";
 import { ReceiptDemo } from "@/components/marketing/receipt-demo";
 import { Reveal } from "@/components/marketing/reveal";
@@ -273,9 +274,17 @@ export default function HomePage() {
       <footer className="border-t border-border">
         <div className="mx-auto flex max-w-[1120px] flex-col gap-3 px-4 py-8 text-sm text-muted-foreground sm:flex-row sm:items-center sm:px-6">
           <Logo />
-          <p className="sm:ml-auto">
-            Facturation pour les commerces d&apos;Afrique de l&apos;Ouest.
-          </p>
+          <nav aria-label="Pages légales" className="flex flex-wrap gap-x-4 gap-y-1 sm:ml-auto">
+            {LEGAL_LINKS.map((link) => (
+              <Link
+                key={link.href}
+                href={link.href}
+                className="rounded-md transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                {link.label}
+              </Link>
+            ))}
+          </nav>
         </div>
       </footer>
     </div>
