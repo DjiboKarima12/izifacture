@@ -27,13 +27,33 @@ export type NewsEntry = {
 
 export const CHANGELOG: NewsEntry[] = [
   {
+    id: "2026-12-14",
+    date: "2026-12-14T12:00:00Z",
+    title: "Retrouvez plus vite vos factures",
+    items: [
+      {
+        text: "Toutes vos factures sont désormais accessibles : les listes se parcourent page par page, avec Précédent et Suivant, même après des centaines de ventes.",
+      },
+      { text: "Cherchez une facture par le nom du client, et plus seulement par son numéro." },
+      {
+        text: "Vos avoirs ont leur onglet dans Factures, et chaque facture affiche l'avoir qui la corrige.",
+      },
+    ],
+  },
+  {
     id: "2026-11-10b",
     date: "2026-11-10T12:00:00Z",
     title: "Envoyez vos factures par WhatsApp",
     items: [
-      { text: "Sur une facture, le bouton WhatsApp prépare le message avec le montant et un lien : votre client ouvre sa facture sans créer de compte." },
-      { text: "Une facture pas encore réglée ? Le bouton Relancer envoie un rappel poli avec le reste à payer." },
-      { text: "Pour votre comptable : exportez les factures et les encaissements du mois en fichier Excel." },
+      {
+        text: "Sur une facture, le bouton WhatsApp prépare le message avec le montant et un lien : votre client ouvre sa facture sans créer de compte.",
+      },
+      {
+        text: "Une facture pas encore réglée ? Le bouton Relancer envoie un rappel poli avec le reste à payer.",
+      },
+      {
+        text: "Pour votre comptable : exportez les factures et les encaissements du mois en fichier Excel.",
+      },
       {
         text: "Installez MaMaFacture sur votre ordinateur : elle s'ouvre d'un clic et demande toujours votre mot de passe.",
         unlessInstalled: true,
