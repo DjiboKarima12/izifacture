@@ -27,10 +27,11 @@ const PAGE_SIZE = 100;
  * de temps et la principale source de fautes de frappe sur un prix.
  */
 export default async function ProductsPage({
-  searchParams,
+  searchParams: searchParamsPromise,
 }: {
-  searchParams: { q?: string; page?: string };
+  searchParams: Promise<{ q?: string; page?: string }>;
 }) {
+  const searchParams = await searchParamsPromise;
   const session = await getSession();
   const search = searchParams.q?.trim() || undefined;
   const page = parsePage(searchParams.page);

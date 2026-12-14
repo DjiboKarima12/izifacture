@@ -16,7 +16,11 @@ import { documentFilename, documentPdf } from "@/lib/pdf/document-pdf";
  * fiche de la boutique. Les règlements détaillés (billet tendu, monnaie
  * rendue) restent internes ; le déjà-payé figure, lui, sur le document.
  */
-export async function GET(_request: Request, { params }: { params: { token: string } }) {
+export async function GET(
+  _request: Request,
+  { params: paramsPromise }: { params: Promise<{ token: string }> },
+) {
+  const params = await paramsPromise;
   if (!/^[0-9a-f]{64}$|^tok_[0-9a-f]{32}$/.test(params.token)) {
     return new NextResponse("Document introuvable", { status: 404 });
   }

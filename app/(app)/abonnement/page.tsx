@@ -21,10 +21,11 @@ export const metadata: Metadata = { title: "Abonnement" };
  * sans reconnexion.
  */
 export default async function AbonnementPage({
-  searchParams,
+  searchParams: searchParamsPromise,
 }: {
-  searchParams: { periode?: string | string[]; payer?: string | string[] };
+  searchParams: Promise<{ periode?: string | string[]; payer?: string | string[] }>;
 }) {
+  const searchParams = await searchParamsPromise;
   const initialPeriod: BillingPeriod = searchParams.periode === "annual" ? "annual" : "monthly";
   const session = await getSession();
   const { from, to } = monthBounds();

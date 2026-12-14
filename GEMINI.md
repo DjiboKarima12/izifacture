@@ -207,32 +207,20 @@ Chacun a coûté un cycle de débogage. Ils sont listés pour ne pas être rép�
 
 ## 8. État réel du projet
 
-**Fonctionne, en mode `mock`** — toute l'interface, la logique métier, les Server Actions, sur des
-**données en mémoire**. 132 tests, typecheck propre, design system respecté.
+**En production** sur https://facture.barketechnologie.com, sur la base Supabase hébergée
+(`NEXT_PUBLIC_DATA_SOURCE=supabase`). Toutes les migrations sont appliquées. Le mode `mock` reste
+disponible pour le développement hors ligne.
 
-**Écrit mais JAMAIS exécuté contre une vraie base :**
-- Les **5 migrations SQL**. L'environnement de développement n'a ni Docker, ni Supabase CLI, ni
-  psql, et le MCP Supabase n'était pas exposé à la session. Attendez-vous à corriger des erreurs au
-  premier passage.
-- **`lib/data/supabase/`** — l'implémentation Supabase des repositories. Elle compile ; aucune de
-  ses requêtes n'a jamais atteint un serveur.
-- **L'authentification** — `/login`, `/signup`, `/onboarding`, le callback email, la déconnexion.
-- Le **middleware** de rafraîchissement de session.
-
-La bascule se fait par `NEXT_PUBLIC_DATA_SOURCE=supabase` dans `.env.local` (voir `.env.example`).
-Tant qu'elle vaut `mock`, rien de tout cela n'est actif et l'application tourne comme avant.
-
-**Ordre impératif à la mise en service :** exécuter les migrations, PUIS créer un compte, PUIS
-basculer la variable. La **RLS refuse tout à un utilisateur anonyme** — basculer sans compte
-donnerait des écrans vides qu'on prendrait pour un bug de requête.
+**Vérifié contre la vraie base :** l'isolation entre boutiques (`npm run test:rls`) et la parité des
+calculs TypeScript ↔ PostgreSQL (`npm run test:db`).
 
 **Ne fonctionne pas encore :**
-- Pas d'envoi d'email, pas de génération PDF côté serveur, pas de récurrence, pas d'abonnement SaaS.
-- Impossible de créer un devis depuis l'interface (l'éditeur ne produit que des factures).
-- Les avoirs ne sont listés nulle part — atteignables seulement par URL directe.
-- `listMembers` ne renvoie pas l'email des membres : il vit dans `auth.users`, inaccessible depuis
-  PostgREST. Il faudra le recopier dans `profiles`.
-- Aucun test RLS écrit — c'est le test le plus important du projet, et il exige une base en ligne.
+- **Récurrence** : modèle et dépôts prêts, ni interface ni tâche planifiée.
+- **Paiement de l'abonnement** : manuel (WhatsApp puis activation en base), faute de compte
+  marchand Mobile Money. Le schéma est prêt pour un fournisseur (`subscriptions.provider`,
+  `billing_events`).
+- **Fermeture de compte en libre-service** : la base l'autorise (migration `20261210120000`), mais
+  elle se fait sur demande, par le support.
 
 ---
 

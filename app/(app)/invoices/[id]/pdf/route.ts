@@ -14,7 +14,11 @@ import { documentFilename, documentPdf } from "@/lib/pdf/document-pdf";
  * `session.orgId` : une facture d'une autre organisation renvoie 404 — jamais
  * 403, qui confirmerait son existence.
  */
-export async function GET(_request: Request, { params }: { params: { id: string } }) {
+export async function GET(
+  _request: Request,
+  { params: paramsPromise }: { params: Promise<{ id: string }> },
+) {
+  const params = await paramsPromise;
   const session = await getSession();
   const invoice = await repositories.invoices.get(session.orgId, params.id);
 

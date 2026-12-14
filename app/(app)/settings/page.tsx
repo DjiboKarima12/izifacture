@@ -80,10 +80,11 @@ function SettingsNav({ active, peutGerer }: { active: TabId; peutGerer: boolean 
 }
 
 export default async function SettingsPage({
-  searchParams,
+  searchParams: searchParamsPromise,
 }: {
-  searchParams: { tab?: string };
+  searchParams: Promise<{ tab?: string }>;
 }) {
+  const searchParams = await searchParamsPromise;
   const session = await getSession();
 
   const peutGerer = session.role === "owner" || session.role === "admin";

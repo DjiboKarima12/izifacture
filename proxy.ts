@@ -3,7 +3,12 @@ import type { NextRequest } from "next/server";
 import { updateSession } from "@/lib/supabase/middleware";
 import { supabaseDataEnabled } from "@/lib/supabase/env";
 
-export async function middleware(request: NextRequest) {
+/**
+ * « Proxy » est le nom que Next 16 donne à l'ancien middleware. Son rôle ne
+ * change pas : rafraîchir la session, rien d'autre. L'autorisation vit dans
+ * les layouts serveur, les Server Actions et la RLS (cf. CLAUDE.md, règle 6).
+ */
+export async function proxy(request: NextRequest) {
   // Tant que la source de données est le mock, il n'y a aucune session à
   // rafraîchir — et exiger les variables Supabase ferait échouer chaque requête.
   if (!supabaseDataEnabled()) {
@@ -17,7 +22,7 @@ export async function middleware(request: NextRequest) {
 export const config = {
   /**
    * Exclut les fichiers statiques et les images : les faire passer par le
-   * middleware coûterait un aller-retour de session pour rien.
+   * proxy coûterait un aller-retour de session pour rien.
    *
    * `/login` et `/signup` sont exclus pour la même raison : `getUser()` est un
    * appel réseau au serveur d'auth, et ces deux pages s'affichent précisément

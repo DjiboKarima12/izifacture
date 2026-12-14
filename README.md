@@ -1,41 +1,35 @@
-# IziFacture
+# MaMaFacture (dépôt `izifacture`)
 
-SaaS de facturation pour entrepreneurs africains francophones. Next.js 14 (App Router) · Supabase · Tailwind · Vercel.
+SaaS de facturation pour les commerces d'Afrique de l'Ouest francophone, en FCFA.
+Next.js 16 (App Router) · React 19 · Supabase · Tailwind. En ligne sur
+https://facture.barketechnologie.com (VPS Hostinger).
 
-Plan d'implémentation complet : `C:\Users\ThinkPad T14\.claude\plans\tu-es-un-architecte-floofy-boot.md`
-
-## État d'avancement
-
-| Étape | État |
-|---|---|
-| 1 — UI complète d'après les captures | **en attente des captures d'écran** |
-| 2 — Logique métier + données locales | fait (logique, types, repositories mock) — reste le formulaire et les pages |
-| 3 — Supabase : schéma, RLS | migrations écrites, **non exécutées** (voir ci-dessous) |
-| 4 → 6 — Auth, landing, passe finale | à venir |
+Le guide de travail complet est dans [`CLAUDE.md`](CLAUDE.md) ; le cahier des charges et l'état
+détaillé dans [`docs/cahier-des-charges.md`](docs/cahier-des-charges.md).
 
 ## Commandes
 
 ```bash
 npm run dev         # serveur de développement
-npm run test        # 114 tests unitaires (logique métier + repositories mock)
+npm test            # tests unitaires + vérification du design system (hors réseau)
 npm run typecheck   # tsc --noEmit
-npm run build       # build de production
+npm run lint        # ESLint
+npm run build       # build de production — arrêter `npm run dev` avant
+npm run test:rls    # isolation entre boutiques, sur la VRAIE base (comptes jetables)
+npm run test:db     # parité des calculs TypeScript ↔ PostgreSQL, sur la vraie base
+npm run backup      # export de toutes les tables (tâche de nuit sur le serveur)
 ```
 
-## Ce qui est vérifié, et ce qui ne l'est pas
+## Ce qui est vérifié
 
-**Vérifié** — `npm run test` (114 tests), `npm run typecheck` et `npm run build` passent.
-
-**Non vérifié** — les migrations SQL de `supabase/migrations/` n'ont **jamais été exécutées** : cet
-environnement n'a ni Supabase CLI, ni Docker, ni psql. Elles sont écrites mais non testées. Première
-chose à faire à l'étape 3 :
-
-```bash
-npm i -g supabase   # ou scoop/brew
-supabase init       # génère config.toml (absent volontairement)
-supabase start      # nécessite Docker Desktop
-supabase db reset   # applique les migrations
-```
+- **Tests unitaires** : logique métier (montants, TVA, statuts, numérotation, plans, rappels,
+  pagination…) et dépôt en mémoire.
+- **Isolation entre boutiques** (`test:rls`) : deux boutiques jetables sur la base réelle ; la
+  seconde tente de lire, modifier, insérer et appeler les fonctions de la première. 35 contrôles.
+- **Parité des calculs** (`test:db`) : les totaux enregistrés par le trigger PostgreSQL et ceux de
+  `lib/tax.ts` concordent au franc près sur 19 cas piégeux.
+- Les migrations de `supabase/migrations/` sont toutes appliquées sur la base hébergée et inscrites
+  dans son registre (`CLAUDE.md`, « Appliquer une migration »).
 
 ## Règles non négociables du projet
 

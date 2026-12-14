@@ -10,7 +10,8 @@ import { todayIso } from "@/lib/dates";
 
 export const metadata: Metadata = { title: "Modifier la facture" };
 
-export default async function EditInvoicePage({ params }: { params: { id: string } }) {
+export default async function EditInvoicePage({ params: paramsPromise }: { params: Promise<{ id: string }> }) {
+  const params = await paramsPromise;
   const session = await getSession();
   const invoice = await repositories.invoices.get(session.orgId, params.id);
 

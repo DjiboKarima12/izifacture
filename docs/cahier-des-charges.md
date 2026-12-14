@@ -308,7 +308,7 @@ Chacune est tenue **à deux niveaux au moins** : application et base.
 | **RG-6** | **`overdue` n'est jamais stocké** : il se dérive de `status` + `due_date`. Aucune tâche planifiée n'est nécessaire, et une facture payée ne peut pas rester affichée « en retard » à cause d'un job en échec | `deriveDisplayStatus()`, vue `invoices_view` |
 | **RG-7** | **Le statut de paiement ne s'écrit pas à la main** : il se déduit de la somme des encaissements | `statusAfterPayment()`, `refresh_invoice_payment_state` |
 | **RG-8** | **Un document émis porte un snapshot figé** de l'entreprise et du client. Un client `null` dit « vente au comptoir » ; un objet aux clés vides dirait « on a perdu le nom » — le reçu n'affiche pas la même chose | `issue_invoice()` |
-| **RG-9** | **L'autorisation ne vit pas dans le middleware** (CVE-2025-29927 : un en-tête forgé le contournait). Middleware = rafraîchissement de session ; isolation = **RLS Postgres** ; contrôle d'accès = layouts serveur et Server Actions | `middleware.ts`, `lib/auth/session.ts`, migrations RLS |
+| **RG-9** | **L'autorisation ne vit pas dans le middleware** (CVE-2025-29927 : un en-tête forgé le contournait). Middleware = rafraîchissement de session ; isolation = **RLS Postgres** ; contrôle d'accès = layouts serveur et Server Actions | `proxy.ts` (ex-`middleware.ts`), `lib/auth/session.ts`, migrations RLS |
 | **RG-10** | **Multi-tenant par organisation.** Toute table métier porte `org_id`, toute requête le borne explicitement — une fuite inter-organisation doit être visible à la lecture du code, en plus d'être bloquée en base | `lib/data/repository.ts` (paramètre `orgId` partout) |
 | **RG-11** | **Une remise ne rend jamais une ligne négative** ; un trop-perçu ne crée jamais un dû négatif | `lib/tax.ts`, `amountDue()` |
 | **RG-12** | **Les transitions de statut interdites sont refusées côté serveur** ; `paid` et `cancelled` sont terminaux | `assertTransition()` |
@@ -598,8 +598,8 @@ system respecté.
 | Ajout d'un article scanné | `catalogue.test.ts` | 7 |
 | Schéma de connexion | `login-schema.test.ts` | 5 |
 
-**Exigence de test manquante, et c'est la plus importante du projet : aucun test RLS n'est écrit.**
-Il exige une base en ligne et deux utilisateurs d'organisations différentes (§11.2).
+**Isolation vérifiée** par `npm run test:rls` : deux boutiques jetables sur la base réelle, 35
+contrôles croisés de lecture, d'écriture et d'appel de fonctions.
 
 ---
 
@@ -621,17 +621,15 @@ compte donnerait des écrans vides qu'on prendrait pour une panne de requête.
 
 | Priorité | Sujet | Détail |
 |---|---|---|
-| **1** | **Tests RLS** | Le test le plus important du projet : vérifier qu'un utilisateur de l'organisation A ne lit ni n'écrit rien de B. Exige une base en ligne et deux comptes |
-| **2** | **Encaissement de l'abonnement** | Le premium est affiché à 2 000 FCFA/mois et **rien ne permet de le payer**. Stripe n'est pas disponible pour des marchands de la zone : prévoir un adaptateur Mobile Money (PayDunya / CinetPay). Le schéma est déjà agnostique du fournisseur (`subscriptions.provider`, `billing_events` idempotents) |
-| **3** | **Application réelle des limites premium** | La vitrine annonce devis, avoirs, catalogue, douchette et multi-utilisateurs comme premium ; **seul le quota de 5 factures est appliqué**. Décider : aligner le code sur la promesse, ou la promesse sur le code |
-| **4** | **Liste des avoirs** | Un avoir se crée depuis une facture mais n'apparaît dans aucune liste — atteignable uniquement par URL directe |
-| **5** | **Page publique de consultation** | `get_public_invoice()` et `getByPublicToken()` existent et sont sécurisés ; **aucune route ne les affiche**. C'est pourtant le lien qu'on envoie au client |
-| **6** | **Envoi d'email** | Aucun service configuré : pas d'envoi de facture, pas de relance, pas d'invitation par email (d'où les codes, §4.10) |
-| **7** | **Email des membres** | `listMembers` ne renvoie pas l'email : il vit dans `auth.users`, inaccessible depuis PostgREST. Il faudra le recopier dans `profiles` |
-| **8** | **Récurrence** | Modèle, repositories et idempotence prêts ; ni interface, ni tâche planifiée |
-| **9** | **Pagination dans l'UI** | La couche données la supporte ; les pages chargent de gros `pageSize`. À traiter avant qu'une boutique ne dépasse quelques centaines de documents |
-| **10** | **Test d'intégration des deux calculs** | Comparer `lib/tax.ts` et `compute_invoice_item_totals` sur un même jeu de lignes, pour que RG-2 ne puisse pas diverger en silence |
-| **11** | **Journal des événements** | `invoice_events` est alimenté et lisible ; son affichage dans le détail reste sommaire |
+| **1** | **Encaissement de l'abonnement** | Manuel aujourd'hui (WhatsApp, puis activation en base). Brancher un agrégateur Mobile Money (PayDunya, CinetPay…) dès qu'un compte marchand existe. Le schéma est agnostique du fournisseur (`subscriptions.provider`, `billing_events` idempotents) |
+| **2** | **Récurrence** | Modèle, dépôts et idempotence prêts ; ni interface, ni tâche planifiée |
+| **3** | **Fermeture de compte en libre-service** | La base sait supprimer une boutique entière (migration `20261210120000`) ; aujourd'hui sur demande au support, comme l'annonce la politique de confidentialité |
+| **4** | **Journal des événements** | `invoice_events` est alimenté et lisible ; son affichage dans le détail reste sommaire |
+
+**Fait depuis la première version de cette liste :** tests RLS (`npm run test:rls`), parité des
+deux calculs (`npm run test:db`), pagination de toutes les listes, onglet des avoirs, lien public
+`/f/<jeton>` (PDF), envoi d'emails (Resend : bienvenue, rappels d'essai et d'abonnement), envoi et
+relance par WhatsApp, email des membres, pages légales, en-têtes de sécurité, passage à Next 16.
 
 ### 11.3 Incohérences à trancher
 
@@ -652,9 +650,9 @@ compte donnerait des écrans vides qu'on prendrait pour une panne de requête.
 |---|---|---|
 | **R-1** | **Stripe inutilisable** pour des marchands d'Afrique de l'Ouest — bloque l'encaissement de l'abonnement. Adaptateur Mobile Money à choisir | ouvert |
 | **R-2** | **Conformité OHADA** de l'immuabilité et de la numérotation : les règles implémentées (séquence sans trou, document figé, correction par avoir) suivent l'usage attendu, mais **aucune validation par un comptable OHADA n'a eu lieu** | ouvert |
-| **R-3** | **Plancher Next.js 14.2.25** à tenir dans le temps (CVE-2025-29927) : toute montée de version doit rester au-dessus | surveillé |
-| **R-4** | **Double implémentation du calcul** (TypeScript et PL/pgSQL) : c'est une protection et une dette. Toute évolution des règles d'arrondi se fait **des deux côtés** | ouvert (cf. §11.2, priorité 10) |
-| **R-5** | **Aucune procédure de sauvegarde ni de restauration documentée** au-delà de ce que Supabase fournit par défaut | ouvert |
+| **R-3** | **Version de Next.js** : la branche 14 ne reçoit plus de correctifs. Passée en 16 en décembre 2026 ; `npm audit` doit rester propre | surveillé |
+| **R-4** | **Double implémentation du calcul** (TypeScript et PL/pgSQL) : c'est une protection et une dette. Toute évolution des règles d'arrondi se fait **des deux côtés**, puis `npm run test:db` | couvert par test |
+| **R-5** | **Sauvegarde** : export nocturne de toutes les tables, 14 jours gardés sur le VPS (`docs/sauvegarde.md`) | en place |
 | **R-6** | **API de gestion Supabase en lecture seule** sur ce compte (403 sur toute écriture) : les migrations passent obligatoirement par `db push` en connexion directe | documenté |
 
 ---

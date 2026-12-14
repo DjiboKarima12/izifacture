@@ -11,7 +11,14 @@ import { Card, CardContent } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Pagination } from "@/components/ui/pagination";
 import { Field, Input, inputClasses } from "@/components/ui/input";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { getSession } from "@/lib/auth/session";
 import { repositories } from "@/lib/data";
 import { formatAmount, parseAmountInput } from "@/lib/money";
@@ -46,7 +53,12 @@ function parseAmount(value?: string) {
   return parsed === null ? undefined : parsed;
 }
 
-export default async function PaymentsPage({ searchParams }: { searchParams: SearchParams }) {
+export default async function PaymentsPage({
+  searchParams: searchParamsPromise,
+}: {
+  searchParams: Promise<SearchParams>;
+}) {
+  const searchParams = await searchParamsPromise;
   const session = await getSession();
   const currency = session.organization.currency;
 

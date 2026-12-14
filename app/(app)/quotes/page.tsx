@@ -23,10 +23,11 @@ export const metadata: Metadata = { title: "Devis" };
 const PAGE_SIZE = 50;
 
 export default async function QuotesPage({
-  searchParams,
+  searchParams: searchParamsPromise,
 }: {
-  searchParams: { q?: string; page?: string };
+  searchParams: Promise<{ q?: string; page?: string }>;
 }) {
+  const searchParams = await searchParamsPromise;
   const session = await getSession();
   const search = searchParams.q?.trim() || undefined;
 

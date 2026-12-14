@@ -24,12 +24,14 @@ export const metadata: Metadata = { title: "Client" };
 const PAGE_SIZE = 25;
 
 export default async function ClientDetailPage({
-  params,
-  searchParams,
+  params: paramsPromise,
+  searchParams: searchParamsPromise,
 }: {
-  params: { id: string };
-  searchParams: { page?: string };
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ page?: string }>;
 }) {
+  const searchParams = await searchParamsPromise;
+  const params = await paramsPromise;
   const session = await getSession();
   const client = await repositories.clients.get(session.orgId, params.id);
 

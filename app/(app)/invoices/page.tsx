@@ -36,10 +36,11 @@ const FILTERS = [
 ] as const;
 
 export default async function InvoicesPage({
-  searchParams,
+  searchParams: searchParamsPromise,
 }: {
-  searchParams: { status?: string; q?: string; page?: string; vue?: string };
+  searchParams: Promise<{ status?: string; q?: string; page?: string; vue?: string }>;
 }) {
+  const searchParams = await searchParamsPromise;
   const session = await getSession();
 
   const status = FILTERS.some((filter) => filter.value === searchParams.status)

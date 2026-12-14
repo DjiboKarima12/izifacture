@@ -1,7 +1,7 @@
 # IziFacture
 
 SaaS de facturation pour entrepreneurs africains francophones.
-Next.js 14 (App Router) · Supabase · Tailwind · Vercel. Interface **en français**, montants en **FCFA**.
+Next.js 16 (App Router) · React 19 · Supabase · Tailwind · VPS Hostinger. Interface **en français**, montants en **FCFA**.
 
 ---
 
@@ -89,8 +89,18 @@ npm run dev           # serveur de développement
 npm test              # tests unitaires + vérification du design system
 npm run lint:design   # design system seul
 npm run typecheck
+npm run lint          # ESLint (configuration plate, eslint.config.mjs)
 npm run build         # ⚠ arrêter `npm run dev` avant : les deux écrivent dans .next/
+npm run test:rls      # isolation entre boutiques, sur la VRAIE base — après toute migration RLS
+npm run test:db       # parité lib/tax.ts ↔ trigger SQL — après tout changement de calcul
 ```
+
+`test:rls` et `test:db` créent des comptes et des boutiques jetables sur la base hébergée, puis les
+suppriment. Ils ne font pas partie de `npm test`, qui reste hors réseau.
+
+**Next 16** : `params`, `searchParams`, `cookies()` et `headers()` sont des promesses — toujours
+les `await`. Le client Supabase serveur reste synchrone : ses méthodes de cookies sont asynchrones
+et `@supabase/ssr` les attend.
 
 ## État
 
@@ -131,7 +141,9 @@ avec les clés `anon` et `service_role`.
 ### Exploitation (VPS Hostinger)
 
 Mise en ligne après un push sur `main`, dans `/var/www/izifacture` :
-`git pull && npm run build && pm2 restart all` — **sans le redémarrage, rien ne change en ligne**.
+`git pull && npm ci && npm run build && pm2 restart all` — **sans le redémarrage, rien ne change en
+ligne**. `npm ci` réinstalle les dépendances exactes du dépôt : indispensable quand
+`package-lock.json` a changé, sans effet sinon. Next 16 exige **Node 20.9 ou plus** (`node -v`).
 
 Deux tâches `crontab` y tournent :
 

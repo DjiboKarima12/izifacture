@@ -10,15 +10,18 @@ import { publicSupabaseConfig, serviceRoleKey, type CookiesToSet } from "@/lib/s
  * passent donc par la RLS. C'est le client à utiliser partout, par défaut.
  */
 export function createSupabaseServerClient() {
-  const cookieStore = cookies();
   const { url, anonKey } = publicSupabaseConfig();
 
+  // Depuis Next 15, `cookies()` est asynchrone. @supabase/ssr accepte des
+  // méthodes asynchrones et les attend : le client reste créé de façon
+  // synchrone, et aucun appelant n'a à changer.
   return createServerClient(url, anonKey, {
     cookies: {
-      getAll() {
-        return cookieStore.getAll();
+      async getAll() {
+        return (await cookies()).getAll();
       },
-      setAll(cookiesToSet: CookiesToSet) {
+      async setAll(cookiesToSet: CookiesToSet) {
+        const cookieStore = await cookies();
         try {
           for (const { name, value, options } of cookiesToSet) {
             cookieStore.set(name, value, options);

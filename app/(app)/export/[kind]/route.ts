@@ -25,7 +25,11 @@ async function toutesLesPages<T>(lire: (page: number) => Promise<{ rows: T[]; to
   }
 }
 
-export async function GET(request: Request, { params }: { params: { kind: string } }) {
+export async function GET(
+  request: Request,
+  { params: paramsPromise }: { params: Promise<{ kind: string }> },
+) {
+  const params = await paramsPromise;
   if (params.kind !== "factures" && params.kind !== "encaissements") {
     return new NextResponse("Export inconnu", { status: 404 });
   }

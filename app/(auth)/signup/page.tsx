@@ -5,10 +5,11 @@ import { safeNextPath } from "@/lib/auth/next-path";
 
 export const metadata: Metadata = { title: "Créer un compte" };
 
-export default function SignUpPage({
-  searchParams,
+export default async function SignUpPage({
+  searchParams: searchParamsPromise,
 }: {
-  searchParams: { next?: string | string[] };
+  searchParams: Promise<{ next?: string | string[] }>;
 }) {
+  const searchParams = await searchParamsPromise;
   return <AuthForm mode="signup" next={safeNextPath(searchParams.next)} />;
 }

@@ -36,7 +36,8 @@ import { siteUrl } from "@/lib/site";
 import { amountDue } from "@/lib/tax";
 export const metadata: Metadata = { title: "Facture" };
 
-export default async function InvoiceDetailPage({ params }: { params: { id: string } }) {
+export default async function InvoiceDetailPage({ params: paramsPromise }: { params: Promise<{ id: string }> }) {
+  const params = await paramsPromise;
   const session = await getSession();
   const invoice = await repositories.invoices.get(session.orgId, params.id);
 
@@ -93,7 +94,7 @@ export default async function InvoiceDetailPage({ params }: { params: { id: stri
   const displayStatus = deriveDisplayStatus(invoice);
   let share: { sendUrl: string; reminderUrl: string | null } | null = null;
   if (invoice.status !== "draft" && invoice.number) {
-    const host = headers().get("host");
+    const host = (await headers()).get("host");
     const origin = host ? `${host.startsWith("localhost") ? "http" : "https"}://${host}` : null;
     const doc = {
       type: invoice.type,
