@@ -249,6 +249,18 @@ export async function buildReceiptPdf(input: ReceiptInput): Promise<Uint8Array> 
   const issuerName = pdfText((input.issuer.legalName ?? input.issuer.name).toUpperCase());
   // Lettres espacées, comme l'enseigne en haut d'un ticket de caisse.
   const spaced = issuerName.split("").join(" ").slice(0, COLUMNS);
+  /**
+   * Le gras est plus large que la colonne théorique : « ALIMENTATION CHEZ AWA »
+   * espacé débordait du bandeau, et le texte blanc disparaissait sur le papier
+   * blanc. On renonce donc à l'espacement quand il ne tient pas, puis on réduit
+   * la taille jusqu'à ce que le nom entre en entier.
+   */
+  const titleRoom = CONTENT_WIDTH - 12;
+  const title = bold.widthOfTextAtSize(spaced, TITLE_SIZE) <= titleRoom ? spaced : issuerName;
+  const titleSize = Math.min(
+    TITLE_SIZE,
+    (TITLE_SIZE * titleRoom) / bold.widthOfTextAtSize(title, TITLE_SIZE),
+  );
 
   /**
    * Logo, s'il y en a un — posé À DROITE, le nom de l'entreprise restant à
@@ -275,7 +287,7 @@ export async function buildReceiptPdf(input: ReceiptInput): Promise<Uint8Array> 
   const banner = (align: "left" | "center"): Op => ({
     height: LINE_HEIGHT + 8,
     draw: (page, top) => {
-      const width = bold.widthOfTextAtSize(spaced, TITLE_SIZE);
+      const width = bold.widthOfTextAtSize(title, titleSize);
       const boxWidth = Math.min(width + 12, CONTENT_WIDTH);
       const boxHeight = LINE_HEIGHT + 4;
       const x = align === "center" ? MARGIN + (CONTENT_WIDTH - boxWidth) / 2 : MARGIN;
@@ -287,10 +299,10 @@ export async function buildReceiptPdf(input: ReceiptInput): Promise<Uint8Array> 
         height: boxHeight,
         color: rgb(0, 0, 0),
       });
-      page.drawText(spaced, {
+      page.drawText(title, {
         x: x + (boxWidth - width) / 2,
         y: top - boxHeight + 5,
-        size: TITLE_SIZE,
+        size: titleSize,
         font: bold,
         color: rgb(1, 1, 1),
       });
