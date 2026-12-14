@@ -59,6 +59,13 @@ Réutiliser les composants de `components/ui/` — ne pas réécrire une carte, 
    par la **RLS Postgres**, et le contrôle d'accès par les layouts serveur et les Server Actions.
 7. **Multi-tenant par organisation.** Toute table métier porte `org_id`, toute requête le borne
    explicitement.
+8. **Un membre peut écrire dans la base sans passer par les écrans** (sa session suffit). Les
+   déclencheurs de `20261214120000` l'en empêchent : seul un propriétaire nomme un propriétaire,
+   une facture ne s'émet que par `issue_invoice`, ne se paie que par un encaissement, et un
+   encaissement ne se modifie pas. Toute nouvelle colonne calculée d'`invoices` s'ajoute à
+   `guard_invoice_direct_writes`. `npm run test:rls` vérifie ces tentatives.
+9. **L'essai et le quota sont tenus deux fois** : `lib/plan.ts` et le déclencheur
+   `enforce_issue_allowance`. Changer l'un sans l'autre fait échouer `plan-sql-sync.test.ts`.
 
 ---
 

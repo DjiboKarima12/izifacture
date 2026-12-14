@@ -317,6 +317,45 @@ async function main() {
     check(!result.ok, `${fn} : refusé`);
   }
 
+  console.log("\nB, essai terminé, tente d'émettre en appelant la base directement :");
+  const [draftB] = must(
+    await asB("/rest/v1/invoices", {
+      method: "POST",
+      prefer: "return=representation",
+      body: { org_id: orgB, type: "invoice", issue_date: today, due_date: today, currency: "XOF" },
+    }),
+    "brouillon de B",
+  );
+  must(
+    await asB("/rest/v1/invoice_items", {
+      method: "POST",
+      body: { invoice_id: draftB.id, position: 0, description: "A", quantity: 1, unit_price: 100, tax_rate: 0 },
+    }),
+    "ligne de B",
+  );
+  const longAgo = new Date(Date.now() - 40 * 86_400_000).toISOString();
+  must(
+    await admin(`/rest/v1/organizations?id=eq.${orgB}`, { method: "PATCH", body: { created_at: longAgo } }),
+    "vieillir la boutique B",
+  );
+  const lateIssue = await asB("/rest/v1/rpc/issue_invoice", {
+    method: "POST",
+    body: { p_invoice: draftB.id },
+  });
+  check(!lateIssue.ok, "émettre après la fin de l'essai : refusé");
+  must(
+    await admin(`/rest/v1/subscriptions?org_id=eq.${orgB}`, {
+      method: "PATCH",
+      body: { plan: "premium", status: "active", current_period_end: null },
+    }),
+    "passer B en premium",
+  );
+  const premiumIssue = await asB("/rest/v1/rpc/issue_invoice", {
+    method: "POST",
+    body: { p_invoice: draftB.id },
+  });
+  check(premiumIssue.ok, "émettre en premium (contrôle du test)", JSON.stringify(premiumIssue.data));
+
   // Rien n'a bougé chez A, vu par l'administrateur.
   const [after] = must(await admin(`/rest/v1/clients?select=name&id=eq.${client.id}`), "relecture");
   const paymentsLeft = must(
@@ -326,6 +365,136 @@ async function main() {
   check(
     after.name === "Client secret de A" && paymentsLeft.length === 1,
     "les données de A sont intactes",
+  );
+
+  /*
+   * DANS la boutique : la RLS sépare les boutiques, mais un membre légitime
+   * peut aussi écrire directement dans la base avec sa propre session, sans
+   * passer par les écrans. Ce qui suit vérifie que les rôles et les montants
+   * ne se trafiquent pas de l'intérieur.
+   */
+  console.log("\nUn administrateur et un caissier de A tentent de tricher :");
+  const adminA = await createUser("admin");
+  created.users.push(adminA.id);
+  const caissier = await createUser("caissier");
+  created.users.push(caissier.id);
+  must(
+    await asA("/rest/v1/memberships", {
+      method: "POST",
+      body: [
+        { org_id: orgA, user_id: adminA.id, role: "admin" },
+        { org_id: orgA, user_id: caissier.id, role: "member" },
+      ],
+    }),
+    "ajout de l'administrateur et du caissier",
+  );
+  const asAdmin = (path, options = {}) => call(path, { ...options, token: adminA.token });
+  const asCaissier = (path, options = {}) => call(path, { ...options, token: caissier.token });
+
+  const promote = await asAdmin(
+    `/rest/v1/memberships?org_id=eq.${orgA}&user_id=eq.${adminA.id}`,
+    { method: "PATCH", prefer: "return=representation", body: { role: "owner" } },
+  );
+  check(!touched(promote), "l'administrateur se nomme propriétaire : refusé");
+  const evict = await asAdmin(`/rest/v1/memberships?org_id=eq.${orgA}&user_id=eq.${a.id}`, {
+    method: "DELETE",
+    prefer: "return=representation",
+  });
+  check(!touched(evict), "l'administrateur retire le propriétaire : refusé");
+  const ownerInvite = await asAdmin("/rest/v1/invitations", {
+    method: "POST",
+    body: { org_id: orgA, code: "PRPRTA23", role: "owner" },
+  });
+  check(!ownerInvite.ok, "l'administrateur crée une invitation « propriétaire » : refusé");
+  const memberInvite = await asAdmin("/rest/v1/invitations", {
+    method: "POST",
+    body: { org_id: orgA, code: "MBRXYZ34", role: "member" },
+  });
+  check(memberInvite.ok, "l'administrateur invite un caissier (contrôle du test)");
+
+  const fakePaid = await asCaissier(`/rest/v1/invoices?id=eq.${invoice.id}`, {
+    method: "PATCH",
+    prefer: "return=representation",
+    body: { status: "paid", amount_paid: 10000, paid_at: new Date().toISOString() },
+  });
+  check(!touched(fakePaid), "le caissier marque une facture payée sans encaissement : refusé");
+  const shrink = await asCaissier(`/rest/v1/payments?org_id=eq.${orgA}`, {
+    method: "PATCH",
+    prefer: "return=representation",
+    body: { amount: 1 },
+  });
+  check(!touched(shrink), "le caissier diminue un encaissement déjà saisi : refusé");
+  const forgedIssued = await asCaissier("/rest/v1/invoices", {
+    method: "POST",
+    body: {
+      org_id: orgA,
+      type: "invoice",
+      status: "sent",
+      number: "FAC-2026-9999",
+      snapshot: { organization: { name: "Faux" } },
+      issue_date: today,
+      due_date: today,
+      currency: "XOF",
+    },
+  });
+  check(!forgedIssued.ok, "le caissier crée une facture déjà émise, numéro au choix : refusé");
+  const [draft] = must(
+    await asCaissier("/rest/v1/invoices", {
+      method: "POST",
+      prefer: "return=representation",
+      body: { org_id: orgA, type: "invoice", issue_date: today, due_date: today, currency: "XOF" },
+    }),
+    "brouillon du caissier (contrôle du test)",
+  );
+  const forgedNumber = await asCaissier(`/rest/v1/invoices?id=eq.${draft.id}`, {
+    method: "PATCH",
+    prefer: "return=representation",
+    body: { status: "sent", number: "FAC-2026-9998", snapshot: { organization: { name: "Faux" } } },
+  });
+  check(!touched(forgedNumber), "le caissier émet un brouillon hors séquence : refusé");
+  const editDraft = await asCaissier(`/rest/v1/invoices?id=eq.${draft.id}`, {
+    method: "PATCH",
+    prefer: "return=representation",
+    body: { notes: "Livraison demain" },
+  });
+  check(touched(editDraft), "le caissier modifie son brouillon (contrôle du test)");
+  // Le parcours normal doit rester ouvert : ligne, émission, annulation.
+  must(
+    await asCaissier("/rest/v1/invoice_items", {
+      method: "POST",
+      body: { invoice_id: draft.id, position: 0, description: "Article", quantity: 1, unit_price: 500, tax_rate: 0 },
+    }),
+    "ligne du caissier (contrôle du test)",
+  );
+  const issued = await asCaissier("/rest/v1/rpc/issue_invoice", {
+    method: "POST",
+    body: { p_invoice: draft.id },
+  });
+  check(issued.ok, "le caissier émet par MaMaFacture (contrôle du test)", JSON.stringify(issued.data));
+  const cancelIssued = await asCaissier(`/rest/v1/invoices?id=eq.${draft.id}`, {
+    method: "PATCH",
+    prefer: "return=representation",
+    body: { status: "cancelled", cancelled_at: new Date().toISOString() },
+  });
+  check(touched(cancelIssued), "annuler une facture émise reste possible (contrôle du test)");
+
+  const [state] = must(
+    await admin(`/rest/v1/invoices?select=status,amount_paid&id=eq.${invoice.id}`),
+    "relecture de la facture",
+  );
+  const [pay] = must(await admin(`/rest/v1/payments?select=amount&org_id=eq.${orgA}`), "relecture");
+  const roles = must(
+    await admin(`/rest/v1/memberships?select=user_id,role&org_id=eq.${orgA}`),
+    "relecture des rôles",
+  );
+  check(
+    state.status === "partially_paid" &&
+      state.amount_paid === 4000 &&
+      pay.amount === 4000 &&
+      roles.find((r) => r.user_id === a.id)?.role === "owner" &&
+      roles.find((r) => r.user_id === adminA.id)?.role === "admin",
+    "rôles, statut et montants de A sont intacts",
+    JSON.stringify({ state, pay, roles }),
   );
 
   console.log("\nUn visiteur non connecté :");
