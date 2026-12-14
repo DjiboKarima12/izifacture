@@ -1,6 +1,9 @@
 "use server";
 
 import { z } from "zod";
+
+// Charge aussi le réglage global des messages zod en français.
+import "@/lib/domain/schemas";
 import { revalidatePath } from "next/cache";
 
 import { getSession } from "@/lib/auth/session";

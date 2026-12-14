@@ -9,6 +9,14 @@
 
 import { z } from "zod";
 
+/**
+ * Messages par défaut en français (« Entrée invalide : … attendu »), pour les
+ * cas que nos messages explicites ne couvrent pas. Réglage global de zod :
+ * il vaut pour tout schéma, puisque ce module est chargé par toutes les
+ * Server Actions et par les formulaires.
+ */
+z.config(z.locales.fr());
+
 import { isValidLogo } from "@/lib/domain/logo";
 import { CURRENCIES, MAX_AMOUNT, MIN_AMOUNT } from "@/lib/money";
 import { isIsoDate } from "@/lib/dates";

@@ -41,7 +41,7 @@ const signUpSchema = credentialsSchema.extend({
 });
 
 function invalid(error: z.ZodError): ActionResult<never> {
-  const first = Object.values(error.flatten().fieldErrors).flat()[0];
+  const first = error.issues[0]?.message;
   return { ok: false, error: first ?? "Formulaire invalide." };
 }
 

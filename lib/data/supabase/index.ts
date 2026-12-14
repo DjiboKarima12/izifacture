@@ -83,6 +83,25 @@ function raise(error: PostgrestError, context: string): never {
 }
 
 /**
+ * Exécute une requête paginée, en tolérant une page au-delà de la fin.
+ *
+ * PostgREST répond 416 (`PGRST103`) quand l'offset dépasse le nombre de
+ * lignes — un lien « page 9 » gardé d'une liste qui n'en a plus que 3. Ce
+ * n'est pas une panne : on renvoie une page vide AVEC le vrai total, pour que
+ * la page puisse renvoyer vers la dernière page existante.
+ */
+async function runPaged<T extends { range(from: number, to: number): T } & PromiseLike<{
+  data: unknown[] | null;
+  error: PostgrestError | null;
+  count: number | null;
+}>>(query: T) {
+  const result = await query;
+  if (result.error?.code !== "PGRST103") return result;
+  const head = await query.range(0, 0);
+  return { data: [], error: head.error, count: head.count };
+}
+
+/**
  * Motif `ilike` sûr pour un filtre PostgREST.
  *
  * La saisie va DANS la chaîne du filtre `or(...)` : une virgule ou une
@@ -321,7 +340,7 @@ const products: ProductRepo = {
     const search = searchPattern(filters.search);
     if (search) query = query.or(`name.ilike.${search},barcode.ilike.${search}`);
 
-    const { data, error, count } = await query;
+    const { data, error, count } = await runPaged(query);
     if (error) raise(error, "lecture des produits");
 
     return { rows: (data ?? []).map((row) => toProduct(row as ProductRow)), total: count ?? 0 };
@@ -440,7 +459,7 @@ const clients: ClientRepo = {
     const search = searchPattern(filters.search);
     if (search) query = query.or(`name.ilike.${search},email.ilike.${search}`);
 
-    const { data, error, count } = await query;
+    const { data, error, count } = await runPaged(query);
     if (error) raise(error, "lecture des clients");
 
     return { rows: (data ?? []).map((row) => toClient(row as ClientRow)), total: count ?? 0 };
@@ -611,7 +630,7 @@ const invoices: InvoiceRepo = {
       );
     }
 
-    const { data, error, count } = await query;
+    const { data, error, count } = await runPaged(query);
     if (error) raise(error, "lecture des factures");
 
     return {
@@ -926,9 +945,9 @@ const payments: PaymentRepo = {
       return query;
     };
 
-    const { data, error, count } = await build()
-      .order("paid_at", { ascending: false })
-      .range(from, to);
+    const { data, error, count } = await runPaged(
+      build().order("paid_at", { ascending: false }).range(from, to),
+    );
     if (error) raise(error, "lecture des encaissements");
 
     // Le total du bandeau porte sur TOUTES les lignes filtrées, pas seulement
