@@ -33,29 +33,67 @@ export function ProductScanner({
 }) {
   const champ = React.useRef<HTMLInputElement>(null);
   const [code, setCode] = React.useState("");
-  const [pending, startTransition] = React.useTransition();
   const [resultat, setResultat] = React.useState<
     { type: "trouve"; product: Product } | { type: "inconnu"; code: string } | null
   >(null);
+  /** Codes perdus par le réseau : gardés affichés jusqu'à la rafale suivante. */
+  const [echecs, setEchecs] = React.useState<string[]>([]);
+
+  /**
+   * FILE D'ATTENTE des codes scannés.
+   *
+   * Chaque code part au serveur. Sur une connexion lente, la recherche dure
+   * plusieurs secondes, et un caissier scanne l'article suivant bien avant.
+   * Ce second code était IGNORÉ en silence : un article remis au client sans
+   * être facturé. Désormais chaque code entre dans la file et est traité à son
+   * tour, dans l'ordre du scan.
+   */
+  const file = React.useRef<string[]>([]);
+  const enCours = React.useRef(false);
+  const [enAttente, setEnAttente] = React.useState(0);
+  const dernierOnScanned = React.useRef(onScanned);
+  React.useEffect(() => {
+    dernierOnScanned.current = onScanned;
+  }, [onScanned]);
+
+  const traiter = async () => {
+    if (enCours.current) return;
+    enCours.current = true;
+    setEchecs([]);
+
+    while (file.current.length > 0) {
+      const valeur = file.current[0]!;
+      try {
+        const reponse = await findProductByBarcode(valeur);
+        if (!reponse.ok || !reponse.data.product) {
+          setResultat({ type: "inconnu", code: valeur });
+        } else {
+          setResultat({ type: "trouve", product: reponse.data.product });
+          dernierOnScanned.current(reponse.data.product);
+        }
+      } catch {
+        // Réseau coupé : le code n'est pas perdu sans bruit, on le montre.
+        setEchecs((liste) => [...liste, valeur]);
+      }
+      file.current.shift();
+      setEnAttente(file.current.length);
+    }
+
+    enCours.current = false;
+    champ.current?.focus();
+  };
 
   const scanner = (saisi: string) => {
     const valeur = saisi.trim();
-    if (!valeur || pending) return;
+    if (!valeur) return;
 
     setCode("");
-    startTransition(async () => {
-      const reponse = await findProductByBarcode(valeur);
-
-      if (!reponse.ok || !reponse.data.product) {
-        setResultat({ type: "inconnu", code: valeur });
-      } else {
-        setResultat({ type: "trouve", product: reponse.data.product });
-        onScanned(reponse.data.product);
-      }
-
-      champ.current?.focus();
-    });
+    file.current.push(valeur);
+    setEnAttente(file.current.length);
+    void traiter();
   };
+
+  const pending = enAttente > 0;
 
   return (
     <div className="space-y-2">
@@ -88,7 +126,11 @@ export function ProductScanner({
         `aria-live` le fait aussi énoncer par un lecteur d'écran.
       */}
       <p role="status" aria-live="polite" className="min-h-[1.25rem] text-xs">
-        {pending ? <span className="text-muted-foreground">Recherche…</span> : null}
+        {pending ? (
+          <span className="text-muted-foreground">
+            Recherche…{enAttente > 1 ? ` (${enAttente} articles en attente)` : null}
+          </span>
+        ) : null}
 
         {!pending && resultat?.type === "trouve" ? (
           <span className="inline-flex items-center gap-1.5 text-status-paid">
@@ -102,6 +144,14 @@ export function ProductScanner({
             <CircleAlert className="size-3.5 shrink-0" aria-hidden />
             Code {resultat.code} inconnu — ajoutez-le dans Produits, ou saisissez la ligne à
             la main.
+          </span>
+        ) : null}
+
+        {echecs.length > 0 ? (
+          <span className="flex items-center gap-1.5 text-destructive">
+            <CircleAlert className="size-3.5 shrink-0" aria-hidden />
+            {echecs.length > 1 ? "Codes" : "Code"} {echecs.join(", ")} non{" "}
+            {echecs.length > 1 ? "lus" : "lu"} : connexion perdue. Scannez à nouveau.
           </span>
         ) : null}
       </p>
