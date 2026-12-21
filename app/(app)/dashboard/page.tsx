@@ -169,10 +169,17 @@ export default async function DashboardPage() {
                 {recent.map((invoice) => (
                   <TableRow key={invoice.id}>
                     <TableCell className="pl-6">
-                      <span className="block font-medium">{invoice.client?.name ?? "—"}</span>
-                      <span className="block text-xs text-muted-foreground">
-                        {invoice.client?.email ?? "—"}
-                      </span>
+                      {invoice.client ? (
+                        <>
+                          <span className="block font-medium">{invoice.client.name}</span>
+                          <span className="block text-xs text-muted-foreground">
+                            {invoice.client.email ?? "—"}
+                          </span>
+                        </>
+                      ) : (
+                        /* Vente au comptoir : pas de client, ce qui n'est pas une donnée manquante. */
+                        <span className="block text-muted-foreground">Client de passage</span>
+                      )}
                     </TableCell>
                     <TableCell className="tabular text-muted-foreground">
                       {invoice.number ?? "—"}
