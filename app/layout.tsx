@@ -22,16 +22,25 @@ const inter = Inter({
   display: "swap",
 });
 
+/**
+ * Seule Inter est préchargée. Les trois autres ne servent qu'à qui les choisit
+ * dans Apparence : les précharger faisait télécharger ~100 Ko de polices
+ * inutiles à chaque première visite — 40 % du poids d'une page, sur des
+ * connexions où chaque Ko se paie. Sans préchargement, le navigateur ne les
+ * récupère que si `data-font` les met en usage.
+ */
 const outfit = Outfit({
   subsets: ["latin"],
   variable: "--font-outfit",
   display: "swap",
+  preload: false,
 });
 
 const serif = Source_Serif_4({
   subsets: ["latin"],
   variable: "--font-serif",
   display: "swap",
+  preload: false,
 });
 
 /** Dessinée pour la basse vision : les lettres proches sont rendues dissemblables. */
@@ -40,6 +49,7 @@ const lisible = Atkinson_Hyperlegible({
   weight: ["400", "700"],
   variable: "--font-lisible",
   display: "swap",
+  preload: false,
 });
 
 /**
