@@ -45,18 +45,24 @@ export function ProductFormDialog({
 
   // Recharge les valeurs à chaque ouverture : rouvrir après un abandon ne doit
   // pas ressortir une saisie à moitié modifiée.
-  React.useEffect(() => {
-    if (!open) return;
-    setError(null);
-    setForm({
-      name: product?.name ?? "",
-      unitPrice: product ? String(product.unitPrice) : "",
-      taxRate: String(product?.taxRate ?? defaultTaxRate),
-      barcode: product?.barcode ?? "",
-      unit: product?.unit ?? "",
-      notes: product?.notes ?? "",
-    });
-  }, [open, product, defaultTaxRate]);
+  // Remise à zéro au moment où la fenêtre s'ouvre, pendant le rendu plutôt que
+  // dans un effet : l'effet affichait d'abord l'ancienne saisie, puis rendait
+  // une seconde fois (motif « ajuster l'état quand une prop change » de React).
+  const [ouverteAvant, setOuverteAvant] = React.useState(open);
+  if (open !== ouverteAvant) {
+    setOuverteAvant(open);
+    if (open) {
+      setError(null);
+      setForm({
+        name: product?.name ?? "",
+        unitPrice: product ? String(product.unitPrice) : "",
+        taxRate: String(product?.taxRate ?? defaultTaxRate),
+        barcode: product?.barcode ?? "",
+        unit: product?.unit ?? "",
+        notes: product?.notes ?? "",
+      });
+    }
+  }
 
   const set =
     (key: keyof typeof form) =>
@@ -98,8 +104,8 @@ export function ProductFormDialog({
       <Dialog.Trigger asChild>{trigger}</Dialog.Trigger>
 
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-50 bg-foreground/25 animate-overlay-in" />
-        <Dialog.Content className="fixed left-1/2 top-1/2 z-50 max-h-[calc(100vh-2rem)] w-[calc(100vw-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-xl border border-border bg-popover p-6 shadow-raised animate-fade-in">
+        <Dialog.Overlay className="fixed inset-0 z-50 animate-overlay-in bg-foreground/25" />
+        <Dialog.Content className="shadow-raised fixed left-1/2 top-1/2 z-50 max-h-[calc(100vh-2rem)] w-[calc(100vw-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 animate-fade-in overflow-y-auto rounded-xl border border-border bg-popover p-6">
           <Dialog.Title className="text-base font-semibold">
             {isEditing ? "Modifier le produit" : "Nouveau produit"}
           </Dialog.Title>

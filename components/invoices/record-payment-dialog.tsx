@@ -67,15 +67,21 @@ export function RecordPaymentDialog({
 
   // Remet le formulaire à l'état initial à chaque ouverture : rouvrir après un
   // échec ne doit pas ressortir une saisie à moitié corrigée.
-  React.useEffect(() => {
-    if (!open) return;
-    setAmount(String(remaining));
-    setPaidAt(todayIso());
-    setMethod("cash");
-    setTendered("");
-    setReference("");
-    setError(null);
-  }, [open, remaining]);
+  // Remise à zéro au moment où la fenêtre s'ouvre, pendant le rendu plutôt que
+  // dans un effet : l'effet affichait d'abord l'ancienne saisie, puis rendait
+  // une seconde fois (motif « ajuster l'état quand une prop change » de React).
+  const [ouverteAvant, setOuverteAvant] = React.useState(open);
+  if (open !== ouverteAvant) {
+    setOuverteAvant(open);
+    if (open) {
+      setAmount(String(remaining));
+      setPaidAt(todayIso());
+      setMethod("cash");
+      setTendered("");
+      setReference("");
+      setError(null);
+    }
+  }
 
   const parsedAmount = parseAmountInput(amount, currency);
   const overpaying = parsedAmount !== null && parsedAmount > remaining;
@@ -128,9 +134,11 @@ export function RecordPaymentDialog({
       )}
 
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-50 bg-foreground/25 animate-overlay-in" />
-        <Dialog.Content className="fixed left-1/2 top-1/2 z-50 w-[calc(100vw-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 rounded-xl border border-border bg-popover p-6 shadow-raised animate-fade-in">
-          <Dialog.Title className="text-base font-semibold">Enregistrer un encaissement</Dialog.Title>
+        <Dialog.Overlay className="fixed inset-0 z-50 animate-overlay-in bg-foreground/25" />
+        <Dialog.Content className="shadow-raised fixed left-1/2 top-1/2 z-50 w-[calc(100vw-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 animate-fade-in rounded-xl border border-border bg-popover p-6">
+          <Dialog.Title className="text-base font-semibold">
+            Enregistrer un encaissement
+          </Dialog.Title>
           <Dialog.Description className="mt-1 text-sm text-muted-foreground">
             Reste dû : {formatAmount(remaining, currency)}
           </Dialog.Description>
