@@ -64,8 +64,13 @@ export function OrganizationForm({
 
   const [form, setForm] = React.useState(initial);
 
-  // Se recale sur le serveur après un enregistrement réussi.
-  React.useEffect(() => setForm(initial), [initial]);
+  // Se recale sur le serveur après un enregistrement réussi — pendant le rendu,
+  // pour ne pas afficher une fois l'ancienne saisie avant les valeurs enregistrées.
+  const [initialAvant, setInitialAvant] = React.useState(initial);
+  if (initial !== initialAvant) {
+    setInitialAvant(initial);
+    setForm(initial);
+  }
 
   const set =
     (key: keyof typeof form) =>

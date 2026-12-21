@@ -13,15 +13,23 @@ const STORAGE_KEY = "izifacture-theme";
  * synchroniser son affichage avec l'état déjà appliqué — sans quoi la page
  * clignoterait en clair à chaque chargement.
  */
-export function ThemeToggle() {
-  const [dark, setDark] = React.useState(false);
+/**
+ * La classe de <html> est la seule source de vérité : l'interrupteur la lit au
+ * lieu d'en garder une copie. Il suit donc aussi un changement fait ailleurs
+ * (panneau Apparence). Côté serveur, il n'y a pas de <html> à lire : clair.
+ */
+function suivreLeTheme(prevenir: () => void) {
+  const observateur = new MutationObserver(prevenir);
+  observateur.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+  return () => observateur.disconnect();
+}
+const estSombre = () => document.documentElement.classList.contains("dark");
+const clairCoteServeur = () => false;
 
-  React.useEffect(() => {
-    setDark(document.documentElement.classList.contains("dark"));
-  }, []);
+export function ThemeToggle() {
+  const dark = React.useSyncExternalStore(suivreLeTheme, estSombre, clairCoteServeur);
 
   const toggle = (next: boolean) => {
-    setDark(next);
     document.documentElement.classList.toggle("dark", next);
     try {
       window.localStorage.setItem(STORAGE_KEY, next ? "dark" : "light");
@@ -36,7 +44,12 @@ export function ThemeToggle() {
     <div className="flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium text-sidebar-muted">
       <Moon className="size-[18px] shrink-0" aria-hidden />
       <span>Mode sombre</span>
-      <Switch checked={dark} onCheckedChange={toggle} label="Activer le mode sombre" className="ml-auto" />
+      <Switch
+        checked={dark}
+        onCheckedChange={toggle}
+        label="Activer le mode sombre"
+        className="ml-auto"
+      />
     </div>
   );
 }

@@ -38,6 +38,17 @@ const ETAPES = [
   { legende: "Monnaie rendue", duree: 3_200 },
 ] as const;
 
+const REQUETE_MOUVEMENT = "(prefers-reduced-motion: reduce)";
+function suivreMouvementReduit(prevenir: () => void) {
+  if (typeof window.matchMedia !== "function") return () => {};
+  const media = window.matchMedia(REQUETE_MOUVEMENT);
+  media.addEventListener("change", prevenir);
+  return () => media.removeEventListener("change", prevenir);
+}
+const mouvementReduit = () =>
+  typeof window.matchMedia === "function" && window.matchMedia(REQUETE_MOUVEMENT).matches;
+const immobileCoteServeur = () => true;
+
 export function ReceiptDemo({ currency }: { currency: Currency }) {
   /**
    * On part du ticket TERMINÉ, pas du ticket vide.
@@ -47,23 +58,23 @@ export function ReceiptDemo({ currency }: { currency: Currency }) {
    * de l'étape zéro lui aurait affiché un ticket sans une seule ligne.
    */
   const [etape, setEtape] = React.useState(ETAPES.length - 1);
-  const [anime, setAnime] = React.useState(false);
 
-  React.useEffect(() => {
-    // Mouvement réduit : on montre le ticket TERMINÉ et on s'arrête là. Une
-    // boucle déclenche des nausées chez certaines personnes ; ce n'est pas une
-    // préférence esthétique.
-    const reduit =
-      typeof window.matchMedia === "function" &&
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  // Mouvement réduit : on montre le ticket TERMINÉ et on s'arrête là. Une
+  // boucle déclenche des nausées chez certaines personnes ; ce n'est pas une
+  // préférence esthétique. Le serveur ne connaît pas la préférence : il rend le
+  // ticket immobile, et l'animation ne démarre qu'une fois dans le navigateur.
+  const anime = !React.useSyncExternalStore(
+    suivreMouvementReduit,
+    mouvementReduit,
+    immobileCoteServeur,
+  );
 
-    // Mouvement réduit : on reste sur le ticket terminé, sans boucle.
-    if (reduit) return;
-
-    // Le JavaScript est là : on repart du début pour dérouler la vente.
-    setEtape(0);
-    setAnime(true);
-  }, []);
+  // Le JavaScript est là : on repart du début pour dérouler la vente.
+  const [animeAvant, setAnimeAvant] = React.useState(anime);
+  if (anime !== animeAvant) {
+    setAnimeAvant(anime);
+    setEtape(anime ? 0 : ETAPES.length - 1);
+  }
 
   React.useEffect(() => {
     if (!anime) return;
@@ -85,7 +96,7 @@ export function ReceiptDemo({ currency }: { currency: Currency }) {
 
   return (
     <div className="space-y-3">
-      <div className="rotate-2 shadow-raised transition-transform duration-500 hover:rotate-0">
+      <div className="shadow-raised rotate-2 transition-transform duration-500 hover:rotate-0">
         {/*
           `key` sur l'étape : React remonte le ticket à chaque changement, donc
           l'animation d'entrée rejoue. Sans elle, seul le contenu changerait —
@@ -141,10 +152,7 @@ export function ReceiptDemo({ currency }: { currency: Currency }) {
         className="flex items-center justify-center gap-2 text-xs font-medium text-sidebar-muted"
       >
         <span
-          className={cn(
-            "size-1.5 shrink-0 rounded-full bg-sidebar-mark",
-            anime && "animate-pulse",
-          )}
+          className={cn("size-1.5 shrink-0 rounded-full bg-sidebar-mark", anime && "animate-pulse")}
           aria-hidden
         />
         {ETAPES[etape]!.legende}

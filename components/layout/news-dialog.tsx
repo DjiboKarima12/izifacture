@@ -21,20 +21,37 @@ import { isInstalled } from "@/lib/install-state";
 
 const CLE = "mamafacture-news-seen";
 
+/**
+ * Ce que le navigateur a retenu, lu comme une source externe. L'instantané est
+ * une chaîne — une valeur stable d'un rendu à l'autre, condition de
+ * `useSyncExternalStore`. `null` : rien à lire (serveur, stockage refusé), donc
+ * rien à ouvrir.
+ */
+const SEP = "\u0000";
+function lireLeNavigateur(): string | null {
+  try {
+    return `${localStorage.getItem(CLE) ?? ""}${SEP}${isInstalled() ? "1" : "0"}`;
+  } catch {
+    return null;
+  }
+}
+function suivreLeStockage(prevenir: () => void) {
+  window.addEventListener("storage", prevenir);
+  return () => window.removeEventListener("storage", prevenir);
+}
+const rienCoteServeur = () => null;
+
 export function NewsDialog({ orgCreatedAt, premium }: { orgCreatedAt: string; premium: boolean }) {
-  const [entry, setEntry] = React.useState<NewsEntry | null>(null);
+  const lu = React.useSyncExternalStore(suivreLeStockage, lireLeNavigateur, rienCoteServeur);
+  const [fermee, setFermee] = React.useState(false);
 
-  React.useEffect(() => {
-    try {
-      setEntry(
-        pendingNews(localStorage.getItem(CLE), orgCreatedAt, { premium, installed: isInstalled() }),
-      );
-    } catch {
-      setEntry(null);
-    }
-  }, [orgCreatedAt, premium]);
+  const entry: NewsEntry | null = React.useMemo(() => {
+    if (lu === null) return null;
+    const [vu, installe] = lu.split(SEP);
+    return pendingNews(vu || null, orgCreatedAt, { premium, installed: installe === "1" });
+  }, [lu, orgCreatedAt, premium]);
 
-  if (!entry) return null;
+  if (!entry || fermee) return null;
 
   const fermer = (open: boolean) => {
     if (open) return;
@@ -43,14 +60,14 @@ export function NewsDialog({ orgCreatedAt, premium }: { orgCreatedAt: string; pr
     } catch {
       // Sans stockage, la fenêtre ne s'ouvre de toute façon pas.
     }
-    setEntry(null);
+    setFermee(true);
   };
 
   return (
     <Dialog.Root open onOpenChange={fermer}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-50 bg-foreground/40 backdrop-blur-sm animate-overlay-in" />
-        <Dialog.Content className="fixed left-1/2 top-1/2 z-50 w-[calc(100vw-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-xl border border-border bg-popover shadow-raised animate-fade-in">
+        <Dialog.Overlay className="fixed inset-0 z-50 animate-overlay-in bg-foreground/40 backdrop-blur-sm" />
+        <Dialog.Content className="shadow-raised fixed left-1/2 top-1/2 z-50 w-[calc(100vw-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 animate-fade-in overflow-hidden rounded-xl border border-border bg-popover">
           <div className="bg-sidebar px-6 pb-7 pt-8 text-center text-sidebar-foreground">
             <span
               className="mx-auto flex size-14 items-center justify-center rounded-md bg-sidebar-mark text-sidebar-mark-foreground"

@@ -33,10 +33,15 @@ export function MobileNav({
    * cette transition et reste en attente jusqu'à la fin du rendu — le tiroir
    * restait donc ouvert par-dessus la nouvelle page. Réagir à l'URL ferme aussi
    * le tiroir sur un retour arrière ou une redirection.
+   *
+   * La comparaison se fait pendant le rendu, pas dans un effet : l'effet
+   * dessinait d'abord la nouvelle page sous le tiroir encore ouvert.
    */
-  React.useEffect(() => {
+  const [cheminAvant, setCheminAvant] = React.useState(pathname);
+  if (pathname !== cheminAvant) {
+    setCheminAvant(pathname);
     setOpen(false);
-  }, [pathname]);
+  }
 
   return (
     <Dialog.Root open={open} onOpenChange={setOpen}>
@@ -48,8 +53,8 @@ export function MobileNav({
       </Dialog.Trigger>
 
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-50 bg-foreground/20 animate-overlay-in lg:hidden" />
-        <Dialog.Content className="fixed inset-y-0 left-0 z-50 w-72 bg-sidebar shadow-raised animate-fade-in lg:hidden">
+        <Dialog.Overlay className="fixed inset-0 z-50 animate-overlay-in bg-foreground/20 lg:hidden" />
+        <Dialog.Content className="shadow-raised fixed inset-y-0 left-0 z-50 w-72 animate-fade-in bg-sidebar lg:hidden">
           <Dialog.Title className="sr-only">Navigation</Dialog.Title>
           <Dialog.Description className="sr-only">
             Navigation principale de l&apos;application
