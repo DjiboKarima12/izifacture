@@ -138,7 +138,7 @@ export function OrganizationForm({
         </p>
       ) : null}
 
-      <div className="mt-6 grid gap-5 lg:grid-cols-[240px_minmax(0,1fr)]">
+      <div className="mt-6 grid grid-cols-1 gap-5 lg:grid-cols-[240px_minmax(0,1fr)]">
         {nav}
 
         <div className="min-w-0 space-y-5">
@@ -205,7 +205,11 @@ export function OrganizationForm({
                 <Field label="Pays" htmlFor="org-country" required>
                   <Input id="org-country" value={form.country} onChange={set("country")} />
                 </Field>
-                <Field label="Devise" htmlFor="org-currency" hint="Le franc CFA n'a pas de décimale.">
+                <Field
+                  label="Devise"
+                  htmlFor="org-currency"
+                  hint="Le franc CFA n'a pas de décimale."
+                >
                   <Input id="org-currency" value={form.currency} readOnly />
                 </Field>
                 <Field
@@ -244,8 +248,8 @@ export function OrganizationForm({
               <CardHeader className="pb-4">
                 <h2 className="text-base font-semibold">Modèles de facturation</h2>
                 <p className="text-sm text-muted-foreground">
-                  Le numéro est attribué à la création définitive, jamais au brouillon : la
-                  séquence reste sans trou.
+                  Le numéro est attribué à la création définitive, jamais au brouillon : la séquence
+                  reste sans trou.
                 </p>
               </CardHeader>
               <CardContent className="grid gap-4 pb-6 sm:grid-cols-3">
@@ -266,7 +270,11 @@ export function OrganizationForm({
                     onChange={set("creditNotePrefix")}
                   />
                 </Field>
-                <Field label="Mention de bas de page" htmlFor="org-footer" className="sm:col-span-3">
+                <Field
+                  label="Mention de bas de page"
+                  htmlFor="org-footer"
+                  className="sm:col-span-3"
+                >
                   <Textarea
                     id="org-footer"
                     value={form.invoiceFooter}
@@ -279,9 +287,7 @@ export function OrganizationForm({
                   <LogoPicker
                     value={form.logoUrl || null}
                     disabled={pending}
-                    onChange={(next) =>
-                      setForm((current) => ({ ...current, logoUrl: next ?? "" }))
-                    }
+                    onChange={(next) => setForm((current) => ({ ...current, logoUrl: next ?? "" }))}
                   />
                 </div>
               </CardContent>
@@ -292,8 +298,8 @@ export function OrganizationForm({
 
       <Dialog.Root open={confirmed} onOpenChange={setConfirmed}>
         <Dialog.Portal>
-          <Dialog.Overlay className="fixed inset-0 z-50 bg-foreground/25 animate-overlay-in" />
-          <Dialog.Content className="fixed left-1/2 top-1/2 z-50 w-[calc(100vw-2rem)] max-w-sm -translate-x-1/2 -translate-y-1/2 rounded-xl border border-border bg-popover p-6 text-center shadow-raised animate-fade-in">
+          <Dialog.Overlay className="fixed inset-0 z-50 animate-overlay-in bg-foreground/25" />
+          <Dialog.Content className="shadow-raised fixed left-1/2 top-1/2 z-50 w-[calc(100vw-2rem)] max-w-sm -translate-x-1/2 -translate-y-1/2 animate-fade-in rounded-xl border border-border bg-popover p-6 text-center">
             <span
               className="mx-auto flex size-11 items-center justify-center rounded-full bg-status-paid-bg text-status-paid"
               aria-hidden
@@ -306,8 +312,7 @@ export function OrganizationForm({
             </Dialog.Title>
             <Dialog.Description className="mt-2 text-sm text-muted-foreground">
               Vos nouvelles informations d&apos;entreprise ont bien été enregistrées. Elles
-              apparaîtront sur vos prochaines factures — les documents déjà émis restent
-              inchangés.
+              apparaîtront sur vos prochaines factures — les documents déjà émis restent inchangés.
             </Dialog.Description>
 
             <Dialog.Close asChild>

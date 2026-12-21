@@ -36,7 +36,11 @@ import { siteUrl } from "@/lib/site";
 import { amountDue } from "@/lib/tax";
 export const metadata: Metadata = { title: "Facture" };
 
-export default async function InvoiceDetailPage({ params: paramsPromise }: { params: Promise<{ id: string }> }) {
+export default async function InvoiceDetailPage({
+  params: paramsPromise,
+}: {
+  params: Promise<{ id: string }>;
+}) {
   const params = await paramsPromise;
   const session = await getSession();
   const invoice = await repositories.invoices.get(session.orgId, params.id);
@@ -255,26 +259,32 @@ export default async function InvoiceDetailPage({ params: paramsPromise }: { par
               <TableHeader>
                 <TableRow className="hover:bg-transparent">
                   <TableHead className="pl-6">Désignation</TableHead>
-                  <TableHead className="text-right">Qté</TableHead>
-                  <TableHead className="text-right">P.U.</TableHead>
-                  <TableHead className="text-right">TVA</TableHead>
+                  <TableHead className="hidden text-right sm:table-cell">Qté</TableHead>
+                  <TableHead className="hidden text-right sm:table-cell">P.U.</TableHead>
+                  <TableHead className="hidden text-right sm:table-cell">TVA</TableHead>
                   <TableHead className="pr-6 text-right">Total HT</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {invoice.items.map((item) => (
                   <TableRow key={item.id}>
-                    <TableCell className="pl-6 font-medium">{item.description}</TableCell>
-                    <TableCell className="tabular text-right">
+                    <TableCell className="pl-6 font-medium">
+                      {item.description}
+                      {/* Sur téléphone, la quantité et le prix unitaire passent sous la désignation. */}
+                      <span className="tabular mt-0.5 block whitespace-nowrap text-xs font-normal text-muted-foreground sm:hidden">
+                        {formatQuantity(item.quantity)} × {formatAmount(item.unitPrice, currency)}
+                      </span>
+                    </TableCell>
+                    <TableCell className="tabular hidden whitespace-nowrap text-right sm:table-cell">
                       {formatQuantity(item.quantity)}
                     </TableCell>
-                    <TableCell className="tabular text-right text-muted-foreground">
+                    <TableCell className="tabular hidden whitespace-nowrap text-right text-muted-foreground sm:table-cell">
                       {formatAmount(item.unitPrice, currency)}
                     </TableCell>
-                    <TableCell className="tabular text-right text-muted-foreground">
+                    <TableCell className="tabular hidden text-right text-muted-foreground sm:table-cell">
                       {item.taxRate} %
                     </TableCell>
-                    <TableCell className="tabular pr-6 text-right font-medium">
+                    <TableCell className="tabular whitespace-nowrap pr-6 text-right font-medium">
                       {formatAmount(item.lineSubtotal, currency)}
                     </TableCell>
                   </TableRow>

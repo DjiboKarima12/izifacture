@@ -12,7 +12,14 @@ import { StatusBadge } from "@/components/ui/status-badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { Pagination } from "@/components/ui/pagination";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { getSession } from "@/lib/auth/session";
 import { repositories, type InvoiceListFilters } from "@/lib/data";
 import { formatAmount } from "@/lib/money";
@@ -73,7 +80,9 @@ export default async function InvoicesPage({
       <PageHeader
         title="Factures"
         description={
-          avoirs ? `${total} avoir${total > 1 ? "s" : ""}` : `${total} facture${total > 1 ? "s" : ""}`
+          avoirs
+            ? `${total} avoir${total > 1 ? "s" : ""}`
+            : `${total} facture${total > 1 ? "s" : ""}`
         }
         actions={
           <div className="flex flex-wrap items-center gap-2">
@@ -169,47 +178,61 @@ export default async function InvoicesPage({
             <Table>
               <TableHeader>
                 <TableRow className="hover:bg-transparent">
+                  {/* Sur téléphone, deux colonnes seulement : le numéro avec le client
+                      dessous, le total avec le statut dessous. Trois colonnes ne
+                      tiennent pas en 360 px sans couper le montant. */}
                   <TableHead>Numéro</TableHead>
-                  <TableHead>Client</TableHead>
-                  <TableHead>Émission</TableHead>
-                  <TableHead>Échéance</TableHead>
-                  <TableHead>Statut</TableHead>
+                  <TableHead className="hidden sm:table-cell">Client</TableHead>
+                  <TableHead className="hidden sm:table-cell">Émission</TableHead>
+                  <TableHead className="hidden sm:table-cell">Échéance</TableHead>
+                  <TableHead className="hidden sm:table-cell">Statut</TableHead>
                   <TableHead className="text-right">Total</TableHead>
-                  <TableHead className="text-right">Reste dû</TableHead>
+                  <TableHead className="hidden text-right sm:table-cell">Reste dû</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {rows.map((invoice) => (
                   <TableRow key={invoice.id} className="relative">
-                    <TableCell className="tabular font-medium">
+                    <TableCell className="tabular whitespace-nowrap font-medium">
                       {/* Le lien couvre toute la ligne, mais reste un vrai lien :
                           navigable au clavier et ouvrable dans un nouvel onglet. */}
                       <Link
                         href={`/invoices/${invoice.id}`}
                         className="after:absolute after:inset-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       >
-                        {invoice.number ?? (
-                          <span className="text-muted-foreground">Brouillon</span>
-                        )}
+                        {invoice.number ?? <span className="text-muted-foreground">Brouillon</span>}
                       </Link>
+                      <span className="mt-0.5 block whitespace-normal font-normal text-muted-foreground sm:hidden">
+                        {invoice.client?.name ?? "Client de passage"}
+                      </span>
                     </TableCell>
-                    <TableCell>{invoice.client?.name ?? "—"}</TableCell>
-                    <TableCell className="text-muted-foreground">
+                    <TableCell className="hidden sm:table-cell">
+                      {invoice.client?.name ?? (
+                        <span className="text-muted-foreground">Client de passage</span>
+                      )}
+                    </TableCell>
+                    <TableCell className="hidden whitespace-nowrap text-muted-foreground sm:table-cell">
                       {formatDate(invoice.issueDate)}
                     </TableCell>
-                    <TableCell className="text-muted-foreground">
+                    <TableCell className="hidden whitespace-nowrap text-muted-foreground sm:table-cell">
                       {formatDate(invoice.dueDate)}
                     </TableCell>
-                    <TableCell>
+                    <TableCell className="hidden sm:table-cell">
                       <StatusBadge status={deriveDisplayStatus(invoice)} type={invoice.type} />
                     </TableCell>
-                    <TableCell className="tabular text-right font-medium">
+                    <TableCell className="tabular whitespace-nowrap text-right font-medium">
                       {formatAmount(invoice.total, invoice.currency)}
+                      <span className="mt-1 block sm:hidden">
+                        <StatusBadge status={deriveDisplayStatus(invoice)} type={invoice.type} />
+                      </span>
                     </TableCell>
-                    <TableCell className="tabular text-right text-muted-foreground">
+                    <TableCell className="tabular hidden whitespace-nowrap text-right text-muted-foreground sm:table-cell">
                       {avoirs
                         ? "—"
-                        : formatAmount(amountDue(invoice.total, invoice.amountPaid), invoice.currency)}
+                        : formatAmount(
+                            amountDue(invoice.total, invoice.amountPaid),
+                            invoice.currency,
+                          )}
                     </TableCell>
                   </TableRow>
                 ))}

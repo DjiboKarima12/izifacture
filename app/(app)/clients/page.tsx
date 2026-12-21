@@ -11,7 +11,14 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Pagination } from "@/components/ui/pagination";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { getSession } from "@/lib/auth/session";
 import { repositories } from "@/lib/data";
 import { formatAmount } from "@/lib/money";
@@ -89,8 +96,8 @@ export default async function ClientsPage({
               <TableHeader>
                 <TableRow className="hover:bg-transparent">
                   <TableHead>Nom</TableHead>
-                  <TableHead>Contact</TableHead>
-                  <TableHead>Ville</TableHead>
+                  <TableHead className="hidden sm:table-cell">Contact</TableHead>
+                  <TableHead className="hidden sm:table-cell">Ville</TableHead>
                   <TableHead className="text-right">Facturé</TableHead>
                 </TableRow>
               </TableHeader>
@@ -107,7 +114,7 @@ export default async function ClientsPage({
                         {client.name}
                       </Link>
                     </TableCell>
-                    <TableCell>
+                    <TableCell className="hidden sm:table-cell">
                       <div className="space-y-0.5 text-xs text-muted-foreground">
                         {client.email ? (
                           <p className="flex items-center gap-1.5">
@@ -123,18 +130,27 @@ export default async function ClientsPage({
                         ) : null}
                       </div>
                     </TableCell>
-                    <TableCell className="text-muted-foreground">
+                    <TableCell className="hidden text-muted-foreground sm:table-cell">
                       {[client.city, client.country].filter(Boolean).join(", ") || "—"}
                     </TableCell>
-                    <TableCell className="tabular text-right font-medium">
-                      {formatAmount(totals[client.id]?.invoiced ?? 0, session.organization.currency)}
+                    <TableCell className="tabular whitespace-nowrap text-right font-medium">
+                      {formatAmount(
+                        totals[client.id]?.invoiced ?? 0,
+                        session.organization.currency,
+                      )}
                     </TableCell>
                   </TableRow>
                 ))}
               </TableBody>
             </Table>
           )}
-          <Pagination page={page} pageSize={PAGE_SIZE} total={total} basePath="/clients" params={params} />
+          <Pagination
+            page={page}
+            pageSize={PAGE_SIZE}
+            total={total}
+            basePath="/clients"
+            params={params}
+          />
         </CardContent>
       </Card>
     </PageShell>

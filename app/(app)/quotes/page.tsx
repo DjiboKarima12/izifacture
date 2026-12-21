@@ -10,7 +10,14 @@ import { Card, CardContent } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Pagination } from "@/components/ui/pagination";
 import { StatusBadge } from "@/components/ui/status-badge";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { getSession } from "@/lib/auth/session";
 import { repositories } from "@/lib/data";
 import { formatAmount } from "@/lib/money";
@@ -49,7 +56,9 @@ export default async function QuotesPage({
     <PageShell>
       <PageHeader
         title="Devis"
-        description={search ? `${total} résultat${total > 1 ? "s" : ""} pour « ${search} »` : `${total} devis`}
+        description={
+          search ? `${total} résultat${total > 1 ? "s" : ""} pour « ${search} »` : `${total} devis`
+        }
         actions={
           <Button asChild>
             <Link href="/quotes/new">
@@ -80,45 +89,59 @@ export default async function QuotesPage({
               <TableHeader>
                 <TableRow className="hover:bg-transparent">
                   <TableHead className="pl-6">Numéro</TableHead>
-                  <TableHead>Client</TableHead>
-                  <TableHead>Émission</TableHead>
+                  <TableHead className="hidden sm:table-cell">Client</TableHead>
+                  <TableHead className="hidden sm:table-cell">Émission</TableHead>
                   {/* Sur un devis, `dueDate` porte la fin de validité, pas une
                       échéance de paiement. */}
-                  <TableHead>Valable jusqu&apos;au</TableHead>
-                  <TableHead>Statut</TableHead>
+                  <TableHead className="hidden sm:table-cell">Valable jusqu&apos;au</TableHead>
+                  <TableHead className="hidden sm:table-cell">Statut</TableHead>
                   <TableHead className="pr-6 text-right">Montant</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {rows.map((quote) => (
                   <TableRow key={quote.id} className="relative">
-                    <TableCell className="tabular pl-6 font-medium">
+                    <TableCell className="tabular whitespace-nowrap pl-6 font-medium">
                       <Link
                         href={`/invoices/${quote.id}`}
                         className="after:absolute after:inset-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       >
                         {quote.number ?? <span className="text-muted-foreground">Brouillon</span>}
                       </Link>
+                      <span className="mt-0.5 block whitespace-normal font-normal text-muted-foreground sm:hidden">
+                        {quote.client?.name ?? "—"}
+                      </span>
                     </TableCell>
-                    <TableCell>{quote.client?.name ?? "—"}</TableCell>
-                    <TableCell className="tabular text-muted-foreground">
+                    <TableCell className="hidden sm:table-cell">
+                      {quote.client?.name ?? "—"}
+                    </TableCell>
+                    <TableCell className="tabular hidden whitespace-nowrap text-muted-foreground sm:table-cell">
                       {formatDate(quote.issueDate)}
                     </TableCell>
-                    <TableCell className="tabular text-muted-foreground">
+                    <TableCell className="tabular hidden whitespace-nowrap text-muted-foreground sm:table-cell">
                       {formatDate(quote.dueDate)}
                     </TableCell>
-                    <TableCell>
+                    <TableCell className="hidden sm:table-cell">
                       <StatusBadge status={deriveDisplayStatus(quote)} type="quote" />
                     </TableCell>
-                    <TableCell className="tabular pr-6 text-right font-medium">
+                    <TableCell className="tabular whitespace-nowrap pr-6 text-right font-medium">
                       {formatAmount(quote.total, quote.currency)}
+                      <span className="mt-1 block sm:hidden">
+                        <StatusBadge status={deriveDisplayStatus(quote)} type="quote" />
+                      </span>
                     </TableCell>
                   </TableRow>
                 ))}
               </TableBody>
             </Table>
           )}
-          <Pagination page={page} pageSize={PAGE_SIZE} total={total} basePath="/quotes" params={params} />
+          <Pagination
+            page={page}
+            pageSize={PAGE_SIZE}
+            total={total}
+            basePath="/quotes"
+            params={params}
+          />
         </CardContent>
       </Card>
     </PageShell>

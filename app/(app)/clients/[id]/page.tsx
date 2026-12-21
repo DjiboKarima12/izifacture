@@ -9,7 +9,14 @@ import { StatusBadge } from "@/components/ui/status-badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Pagination } from "@/components/ui/pagination";
 import { Button } from "@/components/ui/button";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { ClientDetailActions } from "@/components/clients/client-detail-actions";
 import { getSession } from "@/lib/auth/session";
 import { repositories } from "@/lib/data";
@@ -182,15 +189,15 @@ export default async function ClientDetailPage({
                 <TableHeader>
                   <TableRow className="hover:bg-transparent">
                     <TableHead className="pl-6">Numéro</TableHead>
-                    <TableHead>Émission</TableHead>
-                    <TableHead>Statut</TableHead>
+                    <TableHead className="hidden sm:table-cell">Émission</TableHead>
+                    <TableHead className="hidden sm:table-cell">Statut</TableHead>
                     <TableHead className="pr-6 text-right">Montant</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {documents.map((document) => (
                     <TableRow key={document.id} className="relative">
-                      <TableCell className="tabular pl-6 font-medium">
+                      <TableCell className="tabular whitespace-nowrap pl-6 font-medium">
                         <Link
                           href={`/invoices/${document.id}`}
                           className="after:absolute after:inset-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -200,21 +207,32 @@ export default async function ClientDetailPage({
                           )}
                         </Link>
                       </TableCell>
-                      <TableCell className="tabular text-muted-foreground">
+                      <TableCell className="tabular hidden whitespace-nowrap text-muted-foreground sm:table-cell">
                         {formatDate(document.issueDate)}
                       </TableCell>
-                      <TableCell>
+                      <TableCell className="hidden sm:table-cell">
                         <StatusBadge status={deriveDisplayStatus(document)} type={document.type} />
                       </TableCell>
-                      <TableCell className="tabular pr-6 text-right font-medium">
+                      <TableCell className="tabular whitespace-nowrap pr-6 text-right font-medium">
                         {formatAmount(document.total, document.currency)}
+                        <span className="mt-1 block font-normal sm:hidden">
+                          <StatusBadge
+                            status={deriveDisplayStatus(document)}
+                            type={document.type}
+                          />
+                        </span>
                       </TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
               </Table>
             )}
-            <Pagination page={page} pageSize={PAGE_SIZE} total={documentCount} basePath={basePath} />
+            <Pagination
+              page={page}
+              pageSize={PAGE_SIZE}
+              total={documentCount}
+              basePath={basePath}
+            />
           </CardContent>
         </Card>
       </div>

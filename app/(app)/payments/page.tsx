@@ -227,36 +227,41 @@ export default async function PaymentsPage({
             <Table>
               <TableHeader>
                 <TableRow className="hover:bg-transparent">
-                  <TableHead className="pl-6">Date</TableHead>
-                  <TableHead>Facture</TableHead>
-                  <TableHead>Client</TableHead>
-                  <TableHead>Moyen</TableHead>
-                  <TableHead>Référence</TableHead>
+                  <TableHead className="hidden pl-6 sm:table-cell">Date</TableHead>
+                  <TableHead className="pl-6 sm:pl-4">Facture</TableHead>
+                  <TableHead className="hidden sm:table-cell">Client</TableHead>
+                  <TableHead className="hidden sm:table-cell">Moyen</TableHead>
+                  <TableHead className="hidden sm:table-cell">Référence</TableHead>
                   <TableHead className="pr-6 text-right">Montant</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {rows.map((payment) => (
                   <TableRow key={payment.id} className="relative">
-                    <TableCell className="tabular pl-6 text-muted-foreground">
+                    <TableCell className="tabular hidden whitespace-nowrap pl-6 text-muted-foreground sm:table-cell">
                       {formatDate(payment.paidAt)}
                     </TableCell>
-                    <TableCell className="tabular font-medium">
+                    <TableCell className="tabular whitespace-nowrap pl-6 font-medium sm:pl-4">
                       <Link
                         href={`/invoices/${payment.invoiceId}`}
                         className="after:absolute after:inset-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       >
                         {payment.invoice.number ?? "—"}
                       </Link>
+                      <span className="mt-0.5 block font-normal text-muted-foreground sm:hidden">
+                        {formatDate(payment.paidAt)}
+                      </span>
                     </TableCell>
-                    <TableCell>{payment.client?.name ?? "—"}</TableCell>
-                    <TableCell className="text-muted-foreground">
+                    <TableCell className="hidden sm:table-cell">
+                      {payment.client?.name ?? "—"}
+                    </TableCell>
+                    <TableCell className="hidden text-muted-foreground sm:table-cell">
                       {PAYMENT_METHOD_LABELS[payment.method]}
                     </TableCell>
-                    <TableCell className="text-muted-foreground">
+                    <TableCell className="hidden text-muted-foreground sm:table-cell">
                       {payment.reference ?? "—"}
                     </TableCell>
-                    <TableCell className="tabular pr-6 text-right font-semibold">
+                    <TableCell className="tabular whitespace-nowrap pr-6 text-right font-semibold">
                       {formatAmount(payment.amount, currency)}
                     </TableCell>
                   </TableRow>

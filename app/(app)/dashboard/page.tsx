@@ -43,21 +43,23 @@ export default async function DashboardPage() {
   // Des COMPTES demandés à la base (pageSize 1, on ne garde que `total`), et
   // non des listes de 500 filtrées ici : au-delà de 500 factures, ces chiffres
   // devenaient faux sans le dire.
-  const [stats, monthly, recentPage, outstanding, newClientsPage, productsPage] = await Promise.all([
-    repositories.invoices.stats(session.orgId),
-    repositories.invoices.monthlyTotals(session.orgId, 12),
-    repositories.invoices.list(session.orgId, { type: "invoice", pageSize: 5 }),
-    repositories.invoices.list(session.orgId, {
-      type: "invoice",
-      status: "outstanding",
-      pageSize: 1,
-    }),
-    repositories.clients.list(session.orgId, {
-      createdFrom: `${currentMonth}-01` as IsoDate,
-      pageSize: 1,
-    }),
-    repositories.products.list(session.orgId, { pageSize: 1 }),
-  ]);
+  const [stats, monthly, recentPage, outstanding, newClientsPage, productsPage] = await Promise.all(
+    [
+      repositories.invoices.stats(session.orgId),
+      repositories.invoices.monthlyTotals(session.orgId, 12),
+      repositories.invoices.list(session.orgId, { type: "invoice", pageSize: 5 }),
+      repositories.invoices.list(session.orgId, {
+        type: "invoice",
+        status: "outstanding",
+        pageSize: 1,
+      }),
+      repositories.clients.list(session.orgId, {
+        createdFrom: `${currentMonth}-01` as IsoDate,
+        pageSize: 1,
+      }),
+      repositories.products.list(session.orgId, { pageSize: 1 }),
+    ],
+  );
 
   const recent = recentPage.rows;
   const outstandingCount = outstanding.total;
@@ -157,7 +159,6 @@ export default async function DashboardPage() {
         </div>
       ) : null}
 
-
       {/* Entre après les quatre tuiles : la rangée se pose, puis le tableau. */}
       <Card className="animate-rise-in mt-5" style={{ animationDelay: "260ms" }}>
         <CardHeader className="flex-row items-start justify-between gap-4 pb-4">
@@ -195,9 +196,9 @@ export default async function DashboardPage() {
               <TableHeader>
                 <TableRow className="hover:bg-transparent">
                   <TableHead className="pl-6">Client</TableHead>
-                  <TableHead>Numéro</TableHead>
-                  <TableHead>Date</TableHead>
-                  <TableHead>Statut</TableHead>
+                  <TableHead className="hidden sm:table-cell">Numéro</TableHead>
+                  <TableHead className="hidden sm:table-cell">Date</TableHead>
+                  <TableHead className="hidden sm:table-cell">Statut</TableHead>
                   <TableHead className="pr-6 text-right">Montant</TableHead>
                 </TableRow>
               </TableHeader>
@@ -217,17 +218,20 @@ export default async function DashboardPage() {
                         <span className="block text-muted-foreground">Client de passage</span>
                       )}
                     </TableCell>
-                    <TableCell className="tabular text-muted-foreground">
+                    <TableCell className="tabular hidden whitespace-nowrap text-muted-foreground sm:table-cell">
                       {invoice.number ?? "—"}
                     </TableCell>
-                    <TableCell className="tabular text-muted-foreground">
+                    <TableCell className="tabular hidden whitespace-nowrap text-muted-foreground sm:table-cell">
                       {formatDate(invoice.issueDate)}
                     </TableCell>
-                    <TableCell>
+                    <TableCell className="hidden sm:table-cell">
                       <StatusBadge status={deriveDisplayStatus(invoice, today)} />
                     </TableCell>
-                    <TableCell className="tabular pr-6 text-right font-semibold">
+                    <TableCell className="tabular whitespace-nowrap pr-6 text-right font-semibold">
                       {formatAmount(invoice.total, invoice.currency)}
+                      <span className="mt-1 block font-normal sm:hidden">
+                        <StatusBadge status={deriveDisplayStatus(invoice, today)} />
+                      </span>
                     </TableCell>
                   </TableRow>
                 ))}

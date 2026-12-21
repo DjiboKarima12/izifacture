@@ -130,7 +130,7 @@ export default async function SettingsPage({
           </p>
         </div>
 
-        <div className="mt-6 grid gap-5 lg:grid-cols-[240px_minmax(0,1fr)]">
+        <div className="mt-6 grid grid-cols-1 gap-5 lg:grid-cols-[240px_minmax(0,1fr)]">
           <SettingsNav active={active} peutGerer={peutGerer} />
           <div className="min-w-0">
             <AppearancePanel />
@@ -154,7 +154,7 @@ export default async function SettingsPage({
         </p>
       </div>
 
-      <div className="mt-6 grid gap-5 lg:grid-cols-[240px_minmax(0,1fr)]">
+      <div className="mt-6 grid grid-cols-1 gap-5 lg:grid-cols-[240px_minmax(0,1fr)]">
         <SettingsNav active={active} peutGerer={peutGerer} />
 
         <div className="min-w-0 space-y-5">

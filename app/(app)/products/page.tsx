@@ -9,7 +9,14 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Pagination } from "@/components/ui/pagination";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { getSession } from "@/lib/auth/session";
 import { repositories } from "@/lib/data";
 import { formatAmount } from "@/lib/money";
@@ -101,8 +108,8 @@ export default async function ProductsPage({
               <TableHeader>
                 <TableRow className="hover:bg-transparent">
                   <TableHead>Produit</TableHead>
-                  <TableHead>Code-barres</TableHead>
-                  <TableHead className="text-right">TVA</TableHead>
+                  <TableHead className="hidden sm:table-cell">Code-barres</TableHead>
+                  <TableHead className="hidden text-right sm:table-cell">TVA</TableHead>
                   <TableHead className="text-right">Prix unitaire</TableHead>
                   <TableHead className="w-px" />
                 </TableRow>
@@ -119,7 +126,7 @@ export default async function ProductsPage({
                       ) : null}
                     </TableCell>
 
-                    <TableCell className="text-muted-foreground">
+                    <TableCell className="hidden text-muted-foreground sm:table-cell">
                       {product.barcode ? (
                         <span className="tabular inline-flex items-center gap-1.5 text-xs">
                           <Barcode className="size-3.5" aria-hidden />
@@ -130,11 +137,11 @@ export default async function ProductsPage({
                       )}
                     </TableCell>
 
-                    <TableCell className="tabular text-right text-muted-foreground">
+                    <TableCell className="tabular hidden text-right text-muted-foreground sm:table-cell">
                       {product.taxRate} %
                     </TableCell>
 
-                    <TableCell className="tabular text-right font-medium">
+                    <TableCell className="tabular whitespace-nowrap text-right font-medium">
                       {formatAmount(product.unitPrice, currency)}
                     </TableCell>
 
@@ -151,7 +158,7 @@ export default async function ProductsPage({
                               aria-label={`Modifier ${product.name}`}
                             >
                               <Pencil aria-hidden />
-                              Modifier
+                              <span className="hidden sm:inline">Modifier</span>
                             </Button>
                           }
                         />
@@ -162,7 +169,13 @@ export default async function ProductsPage({
               </TableBody>
             </Table>
           )}
-          <Pagination page={page} pageSize={PAGE_SIZE} total={total} basePath="/products" params={params} />
+          <Pagination
+            page={page}
+            pageSize={PAGE_SIZE}
+            total={total}
+            basePath="/products"
+            params={params}
+          />
         </CardContent>
       </Card>
     </PageShell>
