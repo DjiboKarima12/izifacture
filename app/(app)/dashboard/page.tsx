@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { StatCard } from "@/components/dashboard/stat-card";
 import { MonthlyChart } from "@/components/dashboard/monthly-chart";
+import { FirstSteps, type FirstStep } from "@/components/dashboard/first-steps";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import {
@@ -42,7 +43,7 @@ export default async function DashboardPage() {
   // Des COMPTES demandés à la base (pageSize 1, on ne garde que `total`), et
   // non des listes de 500 filtrées ici : au-delà de 500 factures, ces chiffres
   // devenaient faux sans le dire.
-  const [stats, monthly, recentPage, outstanding, newClientsPage] = await Promise.all([
+  const [stats, monthly, recentPage, outstanding, newClientsPage, productsPage] = await Promise.all([
     repositories.invoices.stats(session.orgId),
     repositories.invoices.monthlyTotals(session.orgId, 12),
     repositories.invoices.list(session.orgId, { type: "invoice", pageSize: 5 }),
@@ -55,6 +56,7 @@ export default async function DashboardPage() {
       createdFrom: `${currentMonth}-01` as IsoDate,
       pageSize: 1,
     }),
+    repositories.products.list(session.orgId, { pageSize: 1 }),
   ]);
 
   const recent = recentPage.rows;
@@ -81,9 +83,39 @@ export default async function DashboardPage() {
    */
   const voitLesChiffres = session.role === "owner" || session.role === "admin";
 
+  // Les premiers pas concernent qui MONTE la boutique, pas le caissier qu'on y a invité.
+  const org = session.organization;
+  const premiersPas: FirstStep[] = [
+    {
+      done: Boolean(org.phone && (org.addressLine || org.city)),
+      title: "Complétez votre boutique",
+      description: "Téléphone et adresse s'impriment sur chaque ticket remis au client.",
+      href: "/settings",
+      action: "Compléter",
+    },
+    {
+      done: productsPage.total > 0,
+      title: "Ajoutez votre premier article",
+      description: "Nom, prix et code-barres : le scan à la douchette le retrouvera tout seul.",
+      href: "/products",
+      action: "Ajouter",
+    },
+    {
+      done: stats.invoiceCount > 0,
+      title: "Faites votre première vente",
+      description: "Scannez, encaissez, le ticket part sur WhatsApp en un clic.",
+      href: "/invoices/new",
+      action: "Vendre",
+    },
+  ];
+  const afficherPremiersPas = voitLesChiffres && premiersPas.some((s) => !s.done);
+
   return (
     <PageShell className="max-w-[1240px] pt-0">
       <h1 className="text-xl font-bold tracking-tight">Bonjour, {firstName}</h1>
+
+      {/* En tête : sur téléphone, sous quatre tuiles à zéro, personne ne la trouverait. */}
+      {afficherPremiersPas ? <FirstSteps steps={premiersPas} /> : null}
 
       {voitLesChiffres ? (
         <div className="mt-5 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -125,6 +157,7 @@ export default async function DashboardPage() {
         </div>
       ) : null}
 
+
       {/* Entre après les quatre tuiles : la rangée se pose, puis le tableau. */}
       <Card className="animate-rise-in mt-5" style={{ animationDelay: "260ms" }}>
         <CardHeader className="flex-row items-start justify-between gap-4 pb-4">
@@ -134,7 +167,7 @@ export default async function DashboardPage() {
               Aperçu de vos 5 dernières factures générées.
             </p>
           </div>
-          <Button asChild size="sm">
+          <Button asChild size="sm" variant="outline">
             <Link href="/invoices">
               Tout voir
               <ArrowUpRight aria-hidden />
@@ -149,9 +182,12 @@ export default async function DashboardPage() {
               title="Aucune facture pour l'instant"
               description="Créez votre première facture, elle apparaîtra ici avec son statut de paiement."
               action={
-                <Button asChild>
-                  <Link href="/invoices/new">Créer une facture</Link>
-                </Button>
+                // Les premiers pas portent déjà « Faites votre première vente » : pas de doublon.
+                afficherPremiersPas ? undefined : (
+                  <Button asChild>
+                    <Link href="/invoices/new">Créer une facture</Link>
+                  </Button>
+                )
               }
             />
           ) : (
