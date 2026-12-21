@@ -24,6 +24,74 @@ import {
 } from "@/lib/appearance";
 
 /**
+ * Ce qui est enregistré sur l'appareil, lu comme une source externe.
+ *
+ * L'instantané est la chaîne brute — stable d'un rendu à l'autre, condition de
+ * `useSyncExternalStore`. Côté serveur, rien à lire : les réglages par défaut,
+ * comme l'ancien premier rendu. `enMemoire` prend le relais quand le stockage
+ * est refusé (navigation privée) : le réglage tient alors jusqu'à la fermeture.
+ */
+let enMemoire: string | null = null;
+const abonnes = new Set<() => void>();
+
+function suivreLesReglages(prevenir: () => void) {
+  abonnes.add(prevenir);
+  window.addEventListener("storage", prevenir);
+  return () => {
+    abonnes.delete(prevenir);
+    window.removeEventListener("storage", prevenir);
+  };
+}
+function lireLesReglages(): string | null {
+  try {
+    return window.localStorage.getItem(APPEARANCE_KEY) ?? enMemoire;
+  } catch {
+    return enMemoire;
+  }
+}
+const rienCoteServeur = () => null;
+
+/**
+ * Pose l'apparence sur la page. Hors du composant : c'est une écriture dans le
+ * document, pas un état React.
+ */
+function poserSurLaPage(suivant: Appearance) {
+  const racine = document.documentElement;
+
+  /**
+   * « Sable » est la palette de base : elle vit dans `:root`, sans attribut.
+   * Poser `data-theme="sable"` ne correspondrait à aucune règle et laisserait
+   * l'écran sur les couleurs précédentes.
+   */
+  if (suivant.theme === "sable") delete racine.dataset.theme;
+  else racine.dataset.theme = suivant.theme;
+
+  // Même règle pour l'accent et la police : la valeur d'origine vit dans
+  // `:root`, lui poser un attribut ne correspondrait à aucune règle CSS.
+  if (suivant.accent === "vert") delete racine.dataset.accent;
+  else racine.dataset.accent = suivant.accent;
+
+  if (suivant.font === "inter") delete racine.dataset.font;
+  else racine.dataset.font = suivant.font;
+
+  // 100 % = pas de style du tout : on laisse la feuille décider plutôt que de
+  // figer une valeur qui deviendrait fausse si la base changeait.
+  racine.style.fontSize = suivant.textScale === 100 ? "" : `${suivant.textScale}%`;
+}
+
+function enregistrer(suivant: Appearance) {
+  enMemoire = serializeAppearance(suivant);
+  try {
+    window.localStorage.setItem(APPEARANCE_KEY, enMemoire);
+  } catch {
+    // Navigation privée : le réglage tient jusqu'à la fermeture, et c'est tout
+    // ce qu'on peut promettre.
+  }
+  // L'événement « storage » ne prévient que les AUTRES onglets.
+  abonnes.forEach((prevenir) => prevenir());
+}
+
+/**
  * Réglages d'affichage : palette et taille de texte.
  *
  * TOUT S'APPLIQUE IMMÉDIATEMENT, sans bouton « Enregistrer ». On choisit une
@@ -35,51 +103,18 @@ import {
  * plus gros sur son téléphone au soleil que sur son ordinateur.
  */
 export function AppearancePanel() {
-  const [appearance, setAppearance] = React.useState<Appearance>(DEFAULT_APPEARANCE);
-
-  // Lu après le montage : `localStorage` n'existe pas au rendu serveur. Le
-  // script du layout racine a déjà posé le bon affichage — on se contente ici
-  // de refléter ce qui est en place.
-  React.useEffect(() => {
-    try {
-      setAppearance(parseAppearance(window.localStorage.getItem(APPEARANCE_KEY)));
-    } catch {
-      // Stockage refusé : les réglages valent pour la session, sans persister.
-    }
-  }, []);
+  // Le script du layout racine a déjà posé le bon affichage avant le premier
+  // rendu : on se contente ici de refléter ce qui est enregistré.
+  const brut = React.useSyncExternalStore(suivreLesReglages, lireLesReglages, rienCoteServeur);
+  const appearance = React.useMemo(
+    () => (brut === null ? DEFAULT_APPEARANCE : parseAppearance(brut)),
+    [brut],
+  );
 
   const appliquer = (patch: Partial<Appearance>) => {
     const suivant = { ...appearance, ...patch };
-    setAppearance(suivant);
-
-    const racine = document.documentElement;
-
-    /**
-     * « Sable » est la palette de base : elle vit dans `:root`, sans attribut.
-     * Poser `data-theme="sable"` ne correspondrait à aucune règle et laisserait
-     * l'écran sur les couleurs précédentes.
-     */
-    if (suivant.theme === "sable") delete racine.dataset.theme;
-    else racine.dataset.theme = suivant.theme;
-
-    // Même règle pour l'accent et la police : la valeur d'origine vit dans
-    // `:root`, lui poser un attribut ne correspondrait à aucune règle CSS.
-    if (suivant.accent === "vert") delete racine.dataset.accent;
-    else racine.dataset.accent = suivant.accent;
-
-    if (suivant.font === "inter") delete racine.dataset.font;
-    else racine.dataset.font = suivant.font;
-
-    // 100 % = pas de style du tout : on laisse la feuille décider plutôt que de
-    // figer une valeur qui deviendrait fausse si la base changeait.
-    racine.style.fontSize = suivant.textScale === 100 ? "" : `${suivant.textScale}%`;
-
-    try {
-      window.localStorage.setItem(APPEARANCE_KEY, serializeAppearance(suivant));
-    } catch {
-      // Navigation privée : le réglage tient jusqu'à la fermeture, et c'est tout
-      // ce qu'on peut promettre.
-    }
+    poserSurLaPage(suivant);
+    enregistrer(suivant);
   };
 
   return (
@@ -138,8 +173,8 @@ export function AppearancePanel() {
             Couleur d&apos;action
           </legend>
           <p className="mt-1 text-xs text-muted-foreground">
-            Boutons, liens et sélections. Les couleurs de statut — payée, en retard — ne
-            changent pas : elles portent du sens, pas du goût.
+            Boutons, liens et sélections. Les couleurs de statut — payée, en retard — ne changent
+            pas : elles portent du sens, pas du goût.
           </p>
 
           <div className="mt-3 flex flex-wrap gap-2">
@@ -195,9 +230,7 @@ export function AppearancePanel() {
                   {/* Chaque libellé est écrit DANS sa police : on choisit une
                       police en la lisant, pas en lisant son nom. */}
                   <span data-font={font === "inter" ? undefined : font} className="block">
-                    <span className="block font-sans text-sm font-medium">
-                      {FONT_LABELS[font]}
-                    </span>
+                    <span className="block font-sans text-sm font-medium">{FONT_LABELS[font]}</span>
                     <span className="block font-sans text-xs text-muted-foreground">
                       {FONT_DESCRIPTIONS[font]}
                     </span>

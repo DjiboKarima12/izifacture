@@ -36,23 +36,19 @@ export function Reveal({
     const element = bloc.current;
     if (!element) return;
 
-    // Navigateur sans IntersectionObserver : on montre, sans animation.
-    if (typeof IntersectionObserver === "undefined") {
-      setEtat("vu");
-      return;
-    }
+    // Navigateur sans IntersectionObserver : on laisse l'état initial, qui
+    // montre le contenu sans animation.
+    if (typeof IntersectionObserver === "undefined") return;
 
-    // Déjà dans l'écran au chargement : on anime tout de suite plutôt que de le
-    // cacher pour le remontrer aussitôt.
-    if (element.getBoundingClientRect().top < window.innerHeight * 0.9) {
-      setEtat("vu");
-      return;
-    }
-
-    setEtat("cache");
+    // Le premier signal de l'observateur arrive tout de suite avec la position
+    // au chargement : déjà dans l'écran, on anime sans jamais cacher ; encore
+    // dessous, on cache en attendant qu'il y entre.
     const observateur = new IntersectionObserver(
       (entrees) => {
-        if (!entrees[0]?.isIntersecting) return;
+        if (!entrees[0]?.isIntersecting) {
+          setEtat((courant) => (courant === "initial" ? "cache" : courant));
+          return;
+        }
         setEtat("vu");
         observateur.disconnect();
       },
@@ -68,7 +64,11 @@ export function Reveal({
   return (
     <div
       ref={bloc}
-      className={cn(etat === "cache" && "opacity-0", etat === "vu" && "animate-rise-in-lg", className)}
+      className={cn(
+        etat === "cache" && "opacity-0",
+        etat === "vu" && "animate-rise-in-lg",
+        className,
+      )}
       style={etat === "vu" && delay ? { animationDelay: `${delay}ms` } : undefined}
     >
       {children}
