@@ -14,6 +14,7 @@ import { formatAmount } from "@/lib/money";
 import { PREMIUM_MONTHLY_PRICE } from "@/lib/pricing";
 import { PAYMENT_METHOD_LABELS } from "@/lib/payments";
 import { PAYMENT_METHODS } from "@/lib/domain/types";
+import { siteUrl } from "@/lib/site";
 
 const TITRE = "MaMaFacture — Facturez au comptoir, reçu en main";
 const DESCRIPTION =
@@ -56,11 +57,54 @@ export const metadata: Metadata = {
 
 const DEVISE = "XOF" as const;
 
+/**
+ * Fiche lisible par les moteurs de recherche (schema.org) : ce qu'est le site,
+ * pour qui, et à quel prix. Google s'en sert pour présenter le résultat ; elle
+ * ne s'affiche nulle part sur la page. Prix et durée viennent des mêmes
+ * constantes que la page : ils ne peuvent pas se contredire.
+ */
+const FICHE = {
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  name: "MaMaFacture",
+  url: siteUrl(),
+  description: DESCRIPTION,
+  applicationCategory: "BusinessApplication",
+  operatingSystem: "Web, Android, Windows",
+  inLanguage: "fr",
+  areaServed: "Afrique de l'Ouest",
+  offers: [
+    {
+      "@type": "Offer",
+      name: `Essai gratuit de ${TRIAL_DAYS} jours`,
+      price: 0,
+      priceCurrency: DEVISE,
+    },
+    {
+      "@type": "Offer",
+      name: "Premium",
+      price: PREMIUM_MONTHLY_PRICE,
+      priceCurrency: DEVISE,
+      priceSpecification: {
+        "@type": "UnitPriceSpecification",
+        price: PREMIUM_MONTHLY_PRICE,
+        priceCurrency: DEVISE,
+        unitCode: "MON",
+      },
+    },
+  ],
+};
+
 export default function HomePage() {
   return (
     <div className="min-h-screen bg-surface">
       {/* ==================================================== Bande sombre */}
       {/* Zone principale déclarée, pour qu'un lecteur d'écran y saute d'un geste. */}
+      <script
+        type="application/ld+json"
+        // Contenu figé, écrit ici : aucune donnée d'utilisateur n'y entre.
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(FICHE).replace(/</g, "\\u003c") }}
+      />
       <main>
         <div className="bg-sidebar text-sidebar-foreground">
           <header className="mx-auto flex h-16 max-w-[1120px] items-center justify-between px-3 sm:px-6">
