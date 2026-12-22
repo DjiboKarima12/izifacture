@@ -8,6 +8,7 @@ import { Atouts } from "@/components/marketing/atouts";
 import { ReceiptDemo } from "@/components/marketing/receipt-demo";
 import { Reveal } from "@/components/marketing/reveal";
 import { Tarifs } from "@/components/marketing/tarifs";
+import { VideoFlottante } from "@/components/marketing/video-flottante";
 import { Button } from "@/components/ui/button";
 import { TRIAL_DAYS } from "@/lib/plan";
 import { formatAmount } from "@/lib/money";
@@ -224,40 +225,8 @@ export default function HomePage() {
           </Reveal>
         </div>
 
-        {/* ============================================================= Vidéo */}
-        {/*
-        `preload="none"` : rien n'est téléchargé tant que le visiteur ne lance
-        pas la lecture. Sur une connexion lente, la page reste aussi légère
-        qu'avant ; seule l'affiche (20 Ko) s'affiche d'emblée. Les sous-titres
-        servent à qui regarde sans le son, et aux lecteurs d'écran.
-      */}
-        <section id="video" className="mx-auto max-w-[880px] px-4 pb-12 pt-16 sm:px-6 sm:pb-16 sm:pt-20">
-          <Reveal>
-            <h2 className="text-center text-3xl font-bold leading-tight tracking-tight sm:text-4xl">
-              MaMaFacture en une minute
-            </h2>
-          </Reveal>
-          <Reveal delay={90}>
-            <video
-              controls
-              playsInline
-              preload="none"
-              poster="/video/mamafacture-presentation.jpg"
-              width={1280}
-              height={720}
-              className="mt-8 aspect-video h-auto w-full rounded-xl border border-border bg-card shadow-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <source src="/video/mamafacture-presentation.mp4" type="video/mp4" />
-              <track
-                kind="captions"
-                src="/video/mamafacture-presentation.vtt"
-                srcLang="fr"
-                label="Français"
-              />
-              Votre navigateur ne lit pas la vidéo.
-            </video>
-          </Reveal>
-        </section>
+        {/* Vidéo de présentation : petit lecteur fixé en bas à droite. */}
+        <VideoFlottante />
 
         {/* ============================================================ Atouts */}
         {/*

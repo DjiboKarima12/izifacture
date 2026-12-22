@@ -82,6 +82,7 @@ export function InstallPrompt() {
     <div
       role="dialog"
       aria-label="Installer MaMaFacture"
+      data-install-card
       // Masquée derrière une fenêtre modale (nouveautés, fin d'essai) : Radix
       // pose `data-scroll-locked` sur <body> tant qu'elle est ouverte. Deux
       // invitations à la fois, c'est une de trop.
