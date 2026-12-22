@@ -111,7 +111,9 @@ export default async function ProductsPage({
                   <TableHead className="hidden sm:table-cell">Code-barres</TableHead>
                   <TableHead className="hidden text-right sm:table-cell">TVA</TableHead>
                   <TableHead className="text-right">Prix unitaire</TableHead>
-                  <TableHead className="w-px" />
+                  <TableHead className="w-px">
+                    <span className="sr-only">Actions</span>
+                  </TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>

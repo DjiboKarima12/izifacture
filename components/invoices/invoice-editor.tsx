@@ -334,9 +334,7 @@ export function InvoiceEditor({
    * fantôme en tête de facture, qui bloquerait l'émission faute de désignation.
    */
   const addFromProduct = (product: Product) => {
-    setLines((current) =>
-      addScannedProduct(current, product, () => `line-${(lineCounter += 1)}`),
-    );
+    setLines((current) => addScannedProduct(current, product, () => `line-${(lineCounter += 1)}`));
   };
 
   const updateLine = (id: string, patch: Partial<LineState>) =>
@@ -862,7 +860,10 @@ export function InvoiceEditor({
 
         {/* Colonne aperçu */}
         {showPreview ? (
-          <aside className="w-full shrink-0 border-t border-border bg-surface px-4 py-6 lg:w-[460px] lg:overflow-y-auto lg:border-l lg:border-t-0 lg:px-6">
+          <aside
+            aria-label="Aperçu du document"
+            className="w-full shrink-0 border-t border-border bg-surface px-4 py-6 lg:w-[460px] lg:overflow-y-auto lg:border-l lg:border-t-0 lg:px-6"
+          >
             <p className="mb-4 text-sm font-medium">Aperçu</p>
             {receipt}
 

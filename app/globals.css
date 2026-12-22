@@ -11,7 +11,8 @@
  * artistique se fait dans ce seul fichier.
  */
 @layer base {
-  html, body {
+  html,
+  body {
     max-width: 100vw;
     overflow-x: hidden;
     background-color: hsl(var(--sidebar));
@@ -71,7 +72,9 @@
     --primary-foreground: 0 0% 100%;
 
     /* Bleu vif : interrupteurs, cases à cocher, focus, états actifs. */
-    --interactive: 221 83% 53%;
+    /* 50 % et non 53 % : sur le fond sable, les liens bleus tombaient à 4,3:1,
+       sous le seuil de 4,5. Écart de teinte imperceptible, lecture assurée. */
+    --interactive: 221 83% 50%;
     --interactive-hover: 221 83% 46%;
     --interactive-foreground: 0 0% 100%;
     --interactive-soft: 214 100% 97%;
@@ -130,11 +133,15 @@
     --input: 38 27% 74%;
     --ring: 221 83% 53%;
 
-    --status-draft: 220 9% 46%;
+    /* 42 % et non 46 % : à 46, le badge « Brouillon » restait sous 4,5:1
+       sur son fond (4,4) — illisible pour une vue faible. */
+    --status-draft: 220 9% 42%;
     --status-draft-bg: 220 20% 96%;
     --status-sent: 221 83% 53%;
     --status-sent-bg: 214 100% 97%;
-    --status-partial: 32 94% 44%;
+    /* Badges : chaque texte tient 4,5:1 sur son fond. À 44 %, l'orange de
+       « Partiellement payée » n'en faisait que 3 ; le gris « Annulée » 2,9 à 58 %. */
+    --status-partial: 32 94% 34%;
     --status-partial-bg: 45 100% 96%;
     --status-paid: 158 64% 30%;
     --status-paid-bg: 152 62% 96%;
@@ -142,7 +149,7 @@
        minimum AA. Écart invisible à l'œil, mesuré par `npm run check:contrast`. */
     --status-overdue: 0 72% 49%;
     --status-overdue-bg: 0 100% 97%;
-    --status-cancelled: 220 9% 58%;
+    --status-cancelled: 220 9% 44%;
     --status-cancelled-bg: 220 16% 96%;
 
     /**

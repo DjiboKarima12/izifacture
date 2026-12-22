@@ -344,9 +344,13 @@ export default async function InvoiceDetailPage({
             <CardHeader className="pb-3">
               <h2 className="text-base font-semibold">Dates</h2>
             </CardHeader>
-            <CardContent className="space-y-2 pb-6 text-sm">
-              <Row label="Émission" value={formatDate(invoice.issueDate)} />
-              <Row label="Échéance" value={formatDate(invoice.dueDate)} />
+            <CardContent className="pb-6 text-sm">
+              {/* Des paires libellé / valeur : une liste de définitions, que le
+                  lecteur d'écran annonce comme telle. */}
+              <dl className="space-y-2">
+                <Row label="Émission" value={formatDate(invoice.issueDate)} />
+                <Row label="Échéance" value={formatDate(invoice.dueDate)} />
+              </dl>
             </CardContent>
           </Card>
 

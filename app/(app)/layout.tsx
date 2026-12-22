@@ -36,7 +36,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   return (
     <div className="min-h-screen bg-surface">
       {/* `print:hidden` : la feuille imprimée ne doit contenir que le document. */}
-      <aside className="fixed inset-y-0 left-0 z-40 hidden w-[236px] bg-sidebar lg:block print:hidden">
+      <aside
+        aria-label="Menu de l'application"
+        className="fixed inset-y-0 left-0 z-40 hidden w-[236px] bg-sidebar lg:block print:hidden"
+      >
         <Sidebar user={session.user} plan={plan} canSignOut={canSignOut} />
       </aside>
 
@@ -63,7 +66,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         </header>
 
         {reminder ? <PlanReminderBanner reminder={reminder} /> : null}
-        {children}
+        {/* La zone principale déclarée : un lecteur d'écran y saute d'un geste,
+            sans repasser par le menu et la barre du haut. */}
+        <main>{children}</main>
       </div>
       {/* Une seule fenêtre à l'entrée : la fin d'essai prime sur les nouveautés,
           qui attendront la prochaine visite. */}
