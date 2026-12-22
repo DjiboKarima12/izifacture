@@ -27,6 +27,24 @@ export type NewsEntry = {
 
 export const CHANGELOG: NewsEntry[] = [
   {
+    id: "2026-12-22",
+    date: "2026-12-22T12:00:00Z",
+    title: "Plus confortable sur téléphone",
+    items: [
+      {
+        text: "Sur téléphone, les listes de factures, devis et encaissements tiennent dans l'écran : le montant et le statut restent visibles, sans faire glisser de côté.",
+      },
+      {
+        text: "En haut de l'écran, la recherche devient une loupe : touchez-la pour retrouver une facture ou un client.",
+      },
+      { text: "Les pages se chargent plus vite, même avec une petite connexion." },
+      {
+        text: "À la caisse, un article scanné pendant qu'un autre se cherche n'est plus perdu.",
+      },
+      { text: "Le nom d'une boutique très long ne se coupe plus sur le ticket." },
+    ],
+  },
+  {
     id: "2026-12-14",
     date: "2026-12-14T12:00:00Z",
     title: "Retrouvez plus vite vos factures",
