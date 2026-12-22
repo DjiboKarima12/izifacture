@@ -114,7 +114,8 @@ export function ReceiptDemo({ currency }: { currency: Currency }) {
               city: "Niamey",
               country: "Niger",
               taxId: null,
-              invoiceFooter: "Merci Karima !",
+              // Aucun prénom réel : ce ticket est public (accueil, image de partage).
+              invoiceFooter: "Merci et à bientôt !",
               logoUrl: null,
             }}
             client={null}
